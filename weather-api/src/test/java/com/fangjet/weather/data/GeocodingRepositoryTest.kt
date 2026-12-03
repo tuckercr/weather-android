@@ -131,9 +131,7 @@ class GeocodingRepositoryTest {
             name: String,
             count: Int,
             language: String,
-            format: String
-        ): Response<OpenMeteoGeocodingResponse> {
-            return Response.success(OpenMeteoGeocodingResponse(emptyList()))
-        }
+            format: String,
+        ): Response<OpenMeteoGeocodingResponse> = Response.success(OpenMeteoGeocodingResponse(emptyList()))
     }
 }

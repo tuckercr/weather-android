@@ -18,7 +18,15 @@ class AnalyticsRepositoryTest {
 
         analytics.logCityAdded(source = "test_source", provider = "test_provider")
 
-        verify(exactly = 1) { backend.logEvent(name = AnalyticsRepository.EVENT_CITY_ADDED, params = mapOf("source" to "test_source", "provider" to "test_provider")) }
+        verify(exactly = 1) {
+            backend.logEvent(
+                name = AnalyticsRepository.EVENT_CITY_ADDED,
+                params = mapOf(
+                    "source" to "test_source",
+                    "provider" to "test_provider",
+                ),
+            )
+        }
     }
 
     @Test
@@ -113,7 +121,8 @@ class AnalyticsRepositoryTest {
 
     private fun logEveryEvent(analytics: AnalyticsRepository) {
         analytics.logOnboardingComplete()
-        /**analytics.logCityAdded()*/   analytics.logCityAdded(source = "test_source", provider = "test_provider")
+        /**analytics.logCityAdded()*/
+        analytics.logCityAdded(source = "test_source", provider = "test_provider")
         analytics.logSettingsOpened()
         analytics.logWeatherError("offline")
     }

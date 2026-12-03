@@ -198,7 +198,7 @@ class RemoteConfigRepository @Inject constructor(
                 petHotC = double(KEY_PET_HOT_THRESHOLD_C),
                 petColdC = double(KEY_PET_COLD_THRESHOLD_C),
                 badAirBand = wholeNumber(KEY_WALK_BAD_AIR_BAND),
-            )
+            )  .copy(airQualityEnabled = airQualityEnabled())
         }.getOrDefault(PetWeatherThresholds.DEFAULT)
 
     /**
@@ -215,14 +215,11 @@ class RemoteConfigRepository @Inject constructor(
      * asks. Separate from iOS's keys. Null (unset or blank) never asks.
      */
 
-    /** Used a getter function*/
     fun androidMinSupportedVersion(): String? = string(KEY_ANDROID_MIN_SUPPORTED_VERSION)
 
-    fun citySearchProvider(): String =
-        string(KEY_CITY_SEARCH_PROVIDER) ?: DEFAULT_CITY_SEARCH_PROVIDER
+    fun citySearchProvider(): String = string(KEY_CITY_SEARCH_PROVIDER) ?: DEFAULT_CITY_SEARCH_PROVIDER
 
-    fun citySearchSizeRatio(): Double =
-        double(KEY_CITY_SEARCH_SIZE_RATIO) ?: DEFAULT_CITY_SEARCH_SIZE_RATIO
+    fun citySearchSizeRatio(): Double = double(KEY_CITY_SEARCH_SIZE_RATIO) ?: DEFAULT_CITY_SEARCH_SIZE_RATIO
 
     fun androidMinRecommendedVersion(): String? = string(KEY_ANDROID_MIN_RECOMMENDED_VERSION)
 
@@ -364,6 +361,3 @@ class RemoteConfigRepository @Inject constructor(
         const val DEFAULT_CITY_SEARCH_SIZE_RATIO = 1.0
     }
 }
-
-
-

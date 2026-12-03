@@ -470,6 +470,7 @@ private fun EmptyLocationsState(
         }
     }
 }
+
 @Composable
 private fun CurrentWeatherContent(
     // Everything shown, worked out by the view model at its clock.

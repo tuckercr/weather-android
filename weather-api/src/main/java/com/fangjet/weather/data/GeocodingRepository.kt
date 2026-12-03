@@ -4,16 +4,15 @@ import com.fangjet.weather.data.remote.GeocodingApi
 import com.fangjet.weather.data.remote.dto.GeocodingDirectDto
 import com.fangjet.weather.di.WeatherNetworkModule
 import com.fangjet.weather.domain.CitySuggestion
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
-import java.util.Locale
-
 
 @Singleton
 class GeocodingRepository @Inject constructor(
     private val api: GeocodingApi,
-    @param:Named(WeatherNetworkModule.OWM_API_KEY) private val apiKey: String
+    @param:Named(WeatherNetworkModule.OWM_API_KEY) private val apiKey: String,
 ) {
 
     private val excludedFeatureCodes = setOf("PPLH", "PPLQ", "PPLW")
@@ -24,7 +23,7 @@ class GeocodingRepository @Inject constructor(
         userCountryCode: String? = Locale.getDefault().country,
         myLocationLat: Double? = null,
         myLocationLon: Double? = null,
-        citySearchSizeRatio: Double = 50.0
+        citySearchSizeRatio: Double = 50.0,
     ): Result<List<CitySuggestion>> {
         val key = apiKey.trim()
         if (key.isEmpty()) {
@@ -49,8 +48,8 @@ class GeocodingRepository @Inject constructor(
 
         if (q.contains(",")) {
             val parts = q.split(",")
-            networkSearchQuery = parts[0].trim()           // Extract "Richmond"
-            regionFilter = parts.getOrNull(1)?.trim()      // Keep "North Yorkshire"
+            networkSearchQuery = parts[0].trim() // Extract "Richmond"
+            regionFilter = parts.getOrNull(1)?.trim() // Keep "North Yorkshire"
         }
 
         if (searchProvider == "open_meteo") {
@@ -65,7 +64,7 @@ class GeocodingRepository @Inject constructor(
                         userCountryCode = userCountryCode,
                         myLocationLat = myLocationLat,
                         myLocationLon = myLocationLon,
-                        citySearchSizeRatio = citySearchSizeRatio
+                        citySearchSizeRatio = citySearchSizeRatio,
                     )
                     return Result.success(processedSuggestions)
                 } else {
@@ -87,7 +86,7 @@ class GeocodingRepository @Inject constructor(
         userCountryCode: String?,
         myLocationLat: Double?,
         myLocationLon: Double?,
-        citySearchSizeRatio: Double
+        citySearchSizeRatio: Double,
     ): List<CitySuggestion> {
         // Task 2.1: Filter for populated places only (exclude historical, abandoned, destroyed)
         val populatedOnly = rawResults.filter { dto ->
@@ -101,10 +100,12 @@ class GeocodingRepository @Inject constructor(
         for (candidate in sortedForMerge) {
             val isDuplicate = merged.any { existing ->
                 existing.name.equals(candidate.name, ignoreCase = true) &&
-                        haversineKm(
-                            existing.latitude, existing.longitude,
-                            candidate.latitude, candidate.longitude
-                        ) <= 2.0
+                    haversineKm(
+                        existing.latitude,
+                        existing.longitude,
+                        candidate.latitude,
+                        candidate.longitude,
+                    ) <= 2.0
             }
             if (!isDuplicate) {
                 merged.add(candidate)
@@ -139,7 +140,11 @@ class GeocodingRepository @Inject constructor(
                 { dto ->
                     if (!userCountryCode.isNullOrBlank() &&
                         dto.country_code.equals(userCountryCode, ignoreCase = true)
-                    ) 0 else 1
+                    ) {
+                        0
+                    } else {
+                        1
+                    }
                 },
                 // 2. Nearest My Location first when coordinates are available
                 { dto ->
@@ -148,8 +153,8 @@ class GeocodingRepository @Inject constructor(
                     } else {
                         0.0
                     }
-                }
-            ).thenByDescending { it.population ?: 0L }
+                },
+            ).thenByDescending { it.population ?: 0L },
         )
 
         // Task 2.3: Add county (admin2) when two or more results share the same base label
@@ -170,7 +175,7 @@ class GeocodingRepository @Inject constructor(
                 weatherLat = dto.latitude,
                 weatherLon = dto.longitude,
                 name = dto.name ?: "",
-                countryCode = dto.country_code ?: ""
+                countryCode = dto.country_code ?: "",
             )
         }
 
@@ -191,45 +196,52 @@ class GeocodingRepository @Inject constructor(
             name,
             county,
             admin1?.takeIf { it.isNotBlank() },
-            country
+            country,
         )
         return labelParts.joinToString(", ")
     }
 
-    private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    private fun haversineKm(
+        lat1: Double,
+        lon1: Double,
+        lat2: Double,
+        lon2: Double,
+    ): Double {
         val r = 6371.0
         val dLat = Math.toRadians(lat2 - lat1)
         val dLon = Math.toRadians(lon2 - lon1)
         val a = kotlin.math.sin(dLat / 2).let { it * it } +
-                kotlin.math.cos(Math.toRadians(lat1)) *
-                kotlin.math.cos(Math.toRadians(lat2)) *
-                kotlin.math.sin(dLon / 2).let { it * it }
+            kotlin.math.cos(Math.toRadians(lat1)) *
+            kotlin.math.cos(Math.toRadians(lat2)) *
+            kotlin.math.sin(dLon / 2).let { it * it }
         return 2 * r * kotlin.math.asin(kotlin.math.sqrt(a))
     }
 
     private suspend fun fetchOpenWeatherFallback(
         networkSearchQuery: String,
         key: String,
-        regionFilter: String?
-    ): Result<List<CitySuggestion>> = runCatching {
-        val apiResults = api.directSearch(query = networkSearchQuery, limit = 8, apiKey = key)
-            .map { it.toSuggestion() }
-            .distinctBy { it.label }
+        regionFilter: String?,
+    ): Result<List<CitySuggestion>> =
+        runCatching {
+            val apiResults = api
+                .directSearch(query = networkSearchQuery, limit = 8, apiKey = key)
+                .map { it.toSuggestion() }
+                .distinctBy { it.label }
 
-        if (regionFilter != null) {
-            apiResults.filter { suggestion ->
-                suggestion.label.contains(regionFilter, ignoreCase = true)
+            if (regionFilter != null) {
+                apiResults.filter { suggestion ->
+                    suggestion.label.contains(regionFilter, ignoreCase = true)
+                }
+            } else {
+                apiResults
             }
-        } else {
-            apiResults
         }
-    }
 
     private fun GeocodingDirectDto.toSuggestion(): CitySuggestion {
         val labelParts = listOfNotNull(
             name,
             state?.takeIf { it.isNotBlank() },
-            country
+            country,
         )
         val label = labelParts.joinToString(", ")
 
@@ -238,13 +250,14 @@ class GeocodingRepository @Inject constructor(
             weatherLat = lat,
             weatherLon = lon,
             name = name,
-            countryCode = country
+            countryCode = country,
         )
     }
 }
+
 // Data models representing Open-Meteo's API response structure
 data class OpenMeteoGeocodingResponse(
-    val results: List<OpenMeteoCityDto>?
+    val results: List<OpenMeteoCityDto>?,
 )
 
 data class OpenMeteoCityDto(
@@ -253,8 +266,12 @@ data class OpenMeteoCityDto(
     val longitude: Double,
     val country: String?,
     val country_code: String?,
-    val admin1: String?,       // State/province/region
-    val admin2: String?,       // County/district (for Task 2 disambiguation)
-    val feature_code: String?, // GeoNames feature code (for Task 2 filtering)
-    val population: Long?      // Population (for merging & Task 3)
+    // State/province/region
+    val admin1: String?,
+    // County/district (for Task 2 disambiguation)
+    val admin2: String?,
+    // GeoNames feature code (for Task 2 filtering)
+    val feature_code: String?,
+    // Population (for merging & Task 3)
+    val population: Long?,
 )

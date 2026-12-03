@@ -183,7 +183,7 @@ fun WeatherNavHost(
                 viewModel = cityListViewModel,
                 onAddLocationClick = {
                     navController.navigate(route = WeatherDestinations.ADD_LOCATION) { launchSingleTop = true }
-                }
+                },
             )
 
             LaunchedEffect(locationAdded.value) {
