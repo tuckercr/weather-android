@@ -1,6 +1,7 @@
 package com.fangjet.weather.domain
 
 import com.fangjet.weather.util.METERS_PER_SECOND_PER_MPH
+import com.fangjet.weather.util.NEXT_RAIN_LOOKAHEAD_SECONDS
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.WindForce
 import com.fangjet.weather.util.formatClockTime
@@ -232,20 +233,31 @@ fun walkAdviceFor(
             start.epochSeconds <= nowEpochSeconds + OUTLOOK_SECONDS &&
             start.epochSeconds < (spellEnd?.let { upcoming[it].epochSeconds } ?: Long.MAX_VALUE)
     }
+
+    // A spell of walkable hours from slots[start], to the first hour after it that isn't walkable.
+    fun hourlyWindow(start: Int) =
+        WalkWindow(
+            startLabel = slots[start].timeLabel,
+            endLabel = spellEnd(start)?.let { upcoming[it].timeLabel },
+            isTomorrow = slots[start].epochSeconds?.let { isNextDay(it, nowEpochSeconds, utcOffsetSeconds) } == true,
+        )
     val nextWindow = if (rainCut != null) {
-        // Good again once the 15-minute forecast has the rain stopping, from the first walkable hour
-        // on: "Good again 2:45 to 5 PM". Nothing when it doesn't stop within its 2 hours.
-        rainEnd?.let { stop -> windowAfterRain(slots, upcoming, stop, nowEpochSeconds, utcOffsetSeconds, thresholds) }
+        if (rainEnd != null) {
+            // Good again once the 15-minute forecast has the rain stopping, from the first walkable
+            // hour on: "Good again 2:45 to 5 PM".
+            windowAfterRain(slots, upcoming, rainEnd, nowEpochSeconds, utcOffsetSeconds, thresholds)
+        } else {
+            // It doesn't stop within the 15-minute forecast's 2 hours: the hourly forecast's next
+            // walkable hour after them ("Good again 7 to 9 PM"), so the two can't disagree.
+            val covered = rainCut.epochSeconds + NEXT_RAIN_LOOKAHEAD_SECONDS
+            slots.indices
+                .firstOrNull { i -> slots[i].epochSeconds?.let { it >= covered } == true && slots[i].isWalkable(thresholds) }
+                ?.let(::hourlyWindow)
+        }
     } else {
         spellEnd
             ?.let { end -> slots.indices.drop(end + 1).firstOrNull { slots[it].isWalkable(thresholds) } }
-            ?.let { start ->
-                WalkWindow(
-                    startLabel = slots[start].timeLabel,
-                    endLabel = spellEnd(start)?.let { upcoming[it].timeLabel },
-                    isTomorrow = slots[start].epochSeconds?.let { isNextDay(it, nowEpochSeconds, utcOffsetSeconds) } == true,
-                )
-            }
+            ?.let(::hourlyWindow)
     }
     val bestIsTomorrow = bestSlot?.epochSeconds?.let { isNextDay(it, nowEpochSeconds, utcOffsetSeconds) } == true
     val outlook = when {

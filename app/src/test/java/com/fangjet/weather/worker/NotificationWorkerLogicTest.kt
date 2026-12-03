@@ -869,11 +869,25 @@ class NotificationWorkerLogicTest {
         val shower = advice { it in 3..4 }
         assertEquals(WalkOutlook.Until("9:15 AM", WalkChange.RAIN), shower.outlook)
         assertEquals(WalkWindow(startLabel = "9:45 AM", endLabel = "11 AM", isTomorrow = false), shower.nextWindow)
-        // Rain from 9 o'clock reads "9 AM", as the hours do, and with no end to it in the 15-minute
-        // forecast there's no "Good again".
+        // Rain from 9 o'clock reads "9 AM", as the hours do. With no end to it in the 15-minute
+        // forecast (to 11 AM), "Good again" is the hourly forecast's next walkable hour after that:
+        // not 10 AM, which the 15-minute forecast has wet, and not the wet 11 AM.
         val settled = advice { it >= 2 }
         assertEquals(WalkOutlook.Until("9 AM", WalkChange.RAIN), settled.outlook)
-        assertNull(settled.nextWindow)
+        assertEquals(WalkWindow(startLabel = "12 PM", endLabel = null, isTomorrow = false), settled.nextWindow)
+        // And none when the hourly forecast has no walkable hour after it either.
+        val wetDay = walkAdviceForReading(
+            weather(),
+            listOf(
+                forecast(
+                    slots = (8..12).map { slot(it, rain = if (it >= 11) 80 else 0) },
+                    quarters = (0 until 12).map { QuarterHour(NOW + it * 900L, if (it >= 2) 0.5 else 0.0) },
+                ),
+            ),
+            PetWeatherThresholds.DEFAULT,
+            NOW,
+        )!!
+        assertNull(wetDay.nextWindow)
     }
 
     @Test

@@ -33,6 +33,9 @@ private const val QUARTER_HOUR_SECONDS = 15 * 60L
 /** 2 hours ahead, in 15-minute steps. */
 private const val QUARTERS_AHEAD = 8
 
+/** How far the 15-minute forecast is read ahead: 2 hours. */
+internal const val NEXT_RAIN_LOOKAHEAD_SECONDS = QUARTERS_AHEAD * QUARTER_HOUR_SECONDS
+
 /** Fewer than this many quarters left (a forecast cached for hours) says too little to go on. */
 private const val MIN_QUARTERS = 4
 
