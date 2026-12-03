@@ -6,15 +6,6 @@ Finished items move to Done at the bottom.
 
 ## Do soon
 
-- [ ] **iOS: walk messaging after the rain (Android done 12-02).** Three follow-ups to the walk
-      messaging rules: (1) after "Good until 2:30 PM, then rain", "Good again" starts when the
-      15-minute forecast has the rain stopping ("Good again 2:45 to 5 PM"), through the walkable
-      hours after, and says nothing when it doesn't stop within 2 hours (Android `windowAfterRain`);
-      (2) times from the 15-minute forecast read "3 PM" on the hour, as the hourly labels do, on
-      the walk card, the next-rain line, the rain outlook's headline and the rain alert
-      (`formatClockTime`); (3) the hour under way's hurricane force wind, which the walk card and
-      briefing count as now, also shows on the Wind tile and in the briefing's reading: its speed
-      and direction replace the reading's (`CurrentWeather.withHurricaneNow`). (12-02)
 - Decided (12-02): storms stay as they are. The 8:30 briefing names likely storms for the whole
   day (it's the day's summary); the walk card only within 6 hours (it's about now). They never
   contradict: the card names the storms from 6 hours before. Both apps.
@@ -410,6 +401,15 @@ settings and permissions; and the domain rules are out of the UI layer. Still to
 
 ## Done
 
+- [x] **Walk messaging after the rain** (12-02, both apps): Three follow-ups to the walk
+      messaging rules: (1) after "Good until 2:30 PM, then rain", "Good again" starts when the
+      15-minute forecast has the rain stopping ("Good again 2:45 to 5 PM"), through the walkable
+      hours after, and says nothing when it doesn't stop within 2 hours (Android `windowAfterRain`);
+      (2) times from the 15-minute forecast read "3 PM" on the hour, as the hourly labels do, on
+      the walk card, the next-rain line, the rain outlook's headline and the rain alert
+      (`formatClockTime`); (3) the hour under way's hurricane force wind, which the walk card and
+      briefing count as now, also shows on the Wind tile and in the briefing's reading: its speed
+      and direction replace the reading's (`CurrentWeather.withHurricaneNow`). (12-02)
 - [x] **Hero captions follow the walk card** (12-02, both apps): Three mismatches where the
       hero suggested a walk while the walk card didn't: (1) daylight outside the walking hours
       (a summer 9 PM, or 6 AM): the dark now rules out the walk captions by day, and only at night
