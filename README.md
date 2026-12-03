@@ -76,7 +76,7 @@ WorkManager, and CI on GitHub Actions.
   chance out, so "Rain starting around 3:15 PM" doesn't rule out a walk before it, and a walk now
   is good until then ("Good until 3:15 PM, then rain."), and good again from when the 15-minute
   forecast has it stopping, through the walkable hours after ("Good again 3:45 to 6 PM."; nothing
-  when it doesn't stop within its 2 hours). Times on the hour read "3 PM", as the hours do. A storm hour
+  when it doesn't stop within its 2 hours). Times on the hour read "3 PM", as the hours do, here and on the next-rain line and the rain alert. A storm hour
   keeps its chance, and the reading's own rain always counts. The best time is shown as its spell of good hours, up to the
   first hour that isn't good ("11 AM to 1 PM", "5 to 8 PM"; "Around 8 AM" when the forecast ends
   first). The card is about today's walks: only at night, with no good hours left today, does it

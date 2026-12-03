@@ -1013,6 +1013,10 @@ class NotificationWorkerLogicTest {
         val rain = NextRain.Starting(DAY_START + 15 * HOUR + 900, snow = false)
         val (title, body) = buildRainAlertContent(StringsXml, rain, "Knoxville", 0, walkNow = true)
         assertEquals("Rain starting around 3:15 PM", title.replace('\u202F', ' '))
+        // On the hour it reads "3 PM", as the walk card and the hourly strip do.
+        val onTheHour =
+            buildRainAlertContent(StringsXml, NextRain.Starting(DAY_START + 15 * HOUR, snow = false), "Knoxville", 0, walkNow = true)
+        assertEquals("Rain starting around 3 PM", onTheHour.first.replace('\u202F', ' '))
         assertEquals("Rain on the way in Knoxville. Walk now or wait it out.", body)
         assertEquals(
             "Rain on the way in Knoxville. Misty's staying in.",

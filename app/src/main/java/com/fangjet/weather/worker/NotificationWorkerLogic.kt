@@ -28,7 +28,7 @@ import com.fangjet.weather.util.WindForce
 import com.fangjet.weather.util.airNameOrPoorRes
 import com.fangjet.weather.util.dayOf
 import com.fangjet.weather.util.displayedRainChance
-import com.fangjet.weather.util.formatEpochTime
+import com.fangjet.weather.util.formatClockTime
 import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.skyCondition
 import com.fangjet.weather.util.todayHighLow
@@ -466,7 +466,8 @@ internal fun buildRainAlertContent(
     utcOffsetSeconds: Int,
     walkNow: Boolean,
 ): Pair<String, String> {
-    val time = formatEpochTime(rain.epochSeconds, utcOffsetSeconds)
+    // On the hour "3 PM", as on the walk card and the hourly strip.
+    val time = formatClockTime(rain.epochSeconds, utcOffsetSeconds)
     // The title is the screen's next-rain line.
     val title = strings.get(if (rain.snow) R.string.next_snow_starting else R.string.next_rain_starting, time)
     val body = when {
