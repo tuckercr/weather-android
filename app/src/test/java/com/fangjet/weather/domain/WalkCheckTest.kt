@@ -258,12 +258,40 @@ class WalkCheckTest {
     }
 
     @Test
-    fun `walk captions are left out for anything but the dark at a wait or worse`() {
-        assertTrue(rulesOutWalkNow(check(slot(), feelsLikeC = 2.0)))
-        assertTrue(rulesOutWalkNow(check(slot(icon = "10n"), conditionNow = "Rain")))
-        assertFalse(rulesOutWalkNow(check(slot(icon = "01n"))))
-        assertFalse(rulesOutWalkNow(check(slot(airBand = 2))))
-        assertEquals(9, WALK_SUGGESTIONS.size)
+    fun `walk captions are left out at a wait or worse, the dark only by day`() {
+        assertTrue(rulesOutWalkNow(check(slot(), feelsLikeC = 2.0), night = false))
+        assertTrue(rulesOutWalkNow(check(slot(icon = "10n"), conditionNow = "Rain"), night = true))
+        // The night's own captions are about the dark.
+        assertFalse(rulesOutWalkNow(check(slot(icon = "01n")), night = true))
+        assertFalse(rulesOutWalkNow(check(slot(airBand = 2)), night = false))
+        assertEquals(10, WALK_SUGGESTIONS.size)
+    }
+
+    @Test
+    fun `by day, outside the walking hours rules out the walk captions`() {
+        // 3 PM in daylight, but the walking hours end at 2 PM: the card says no more walkies today.
+        val late = check(slot(), thresholds = default.copy(walkHoursEnd = 14))
+        assertTrue(rulesOutWalkNow(late, night = false))
+        assertTrue(heroWeather(late).leaveOutWalkSuggestions)
+        assertFalse(heroWeather(check(slot())).leaveOutWalkSuggestions)
+    }
+
+    @Test
+    fun `at night the hero keeps the evening stroll, by day the same dark hour rules out walks`() {
+        val dark = check(slot(icon = "01n"))
+
+        fun weather(mood: PetMood) =
+            heroCaption(dark, null, mood, 1_704_067_200L + 21 * 3600, 0, hasDog = true, partlyCloudy = false) as HeroCaption.Weather
+        assertFalse(weather(PetMood.NIGHT).leaveOutWalkSuggestions)
+        assertTrue(weather(PetMood.FAIR).leaveOutWalkSuggestions)
+    }
+
+    @Test
+    fun `a hurricane later rules out the walk captions, storms later don't`() {
+        val now = check(slot())
+        assertTrue(heroWeather(now, WalkWarning.Hurricane("5 PM")).leaveOutWalkSuggestions)
+        // The card says "Now is a great time. Storms from 5 PM.": a walk now still fits.
+        assertFalse(heroWeather(now, WalkWarning.Storms("5 PM")).leaveOutWalkSuggestions)
     }
 
     @Test
@@ -322,8 +350,18 @@ class WalkCheckTest {
         assertEquals(WalkRating.GREAT, advice.rating)
         assertTrue(advice.now.factors.none { it.level == WalkLevel.DANGER })
         assertTrue(advice.isDanger)
-        // Beyond 6 hours it isn't news yet.
-        assertNull(aheadAdvice(slot("4 PM", wind = 35.0), hours = 9).warning)
+        // Later today, beyond 6 hours, still counts, as the morning briefing warned of it (now is
+        // noon UTC, so 9 PM).
+        assertEquals(WalkWarning.Hurricane("9 PM"), aheadAdvice(slot("9 PM", wind = 35.0), hours = 9).warning)
+        // Tomorrow, beyond 6 hours, isn't news yet; within 6 hours it is, even after midnight.
+        assertNull(aheadAdvice(slot("2 AM", wind = 35.0), hours = 14).warning)
+        // Storms keep the 6 hours: later today isn't news yet.
+        assertNull(aheadAdvice(slot("9 PM", rain = 80, icon = "11d"), hours = 9).warning)
+        assertEquals(WalkWarning.Storms("6 PM"), aheadAdvice(slot("6 PM", rain = 80, icon = "11d"), hours = 6).warning)
+        val late = start + 10 * 3600L
+        val overnight =
+            walkAdviceFor(18.0, listOf(slot(epoch = late), slot("1 AM", wind = 35.0, epoch = late + 3 * 3600L)), nowEpochSeconds = late)
+        assertEquals(WalkWarning.Hurricane("1 AM"), overnight?.warning)
         // An hour without a time never counts.
         val untimed = walkAdviceFor(18.0, listOf(slot(epoch = start), slot("4 PM", wind = 35.0)), nowEpochSeconds = start)
         assertNull(untimed?.warning)
@@ -521,16 +559,23 @@ class WalkCheckTest {
         val noDog = listOf("Evening zoomies, courtesy of Misty.")
         val suggestions = evening.toSet()
         val rainy = check(slot(icon = "10n"), conditionNow = "Rain")
-        assertEquals(noDog, captionOptions(evening, noDog, suggestions, rulesOutWalkNow(rainy)))
+        assertEquals(noDog, captionOptions(evening, noDog, suggestions, rulesOutWalkNow(rainy, night = true)))
         // The dark alone keeps the evening's walk.
-        assertEquals(evening, captionOptions(evening, noDog, suggestions, rulesOutWalkNow(check(slot(icon = "01n")))))
+        assertEquals(evening, captionOptions(evening, noDog, suggestions, rulesOutWalkNow(check(slot(icon = "01n")), night = true)))
         assertEquals(
             listOf("Nap weather."),
-            captionOptions(listOf("One more lap?", "Nap weather."), noDog, suggestions, rulesOutWalkNow(rainy)),
+            captionOptions(listOf("One more lap?", "Nap weather."), noDog, suggestions, rulesOutWalkNow(rainy, night = true)),
         )
     }
 
     // --- helpers ---
+
+    /** The hero's weather caption choice at 3 PM on a fair day. */
+    private fun heroWeather(
+        walk: WalkCheck,
+        warning: WalkWarning? = null,
+    ) = heroCaption(walk, null, PetMood.FAIR, 1_704_067_200L + 15 * 3600, 0, hasDog = true, partlyCloudy = false, warning = warning)
+        as HeroCaption.Weather
 
     /** A metric hour at 3 PM, 18C, clear and calm unless told otherwise. */
     private fun slot(

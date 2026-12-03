@@ -34,6 +34,7 @@ class WeatherUpdateWorker @AssistedInject constructor(
         setLastAlertStart = preferencesRepository::setLastRainAlertStart,
         postNotification = context::postWeatherNotification,
         strings = context.resources.asStrings(),
+        petWeatherThresholds = remoteConfigRepository::petWeatherThresholds,
     )
 
     private val logic = UpdateWorkerLogic(

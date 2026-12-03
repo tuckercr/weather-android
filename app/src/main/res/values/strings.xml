@@ -242,6 +242,7 @@
     <!-- Pet scene captions, in the pets' voice: Sunny is the dog, Misty the cat. One is picked per day. -->
     <!-- Captions that suggest a walk now: left out when the walk verdict says now isn't the time
          (HeroCaption's WALK_SUGGESTIONS lists them). -->
+    <string name="caption_sunny_shady_walks">Warm out. Shady walks and plenty of water.</string>
     <string name="caption_fair_walkies">Perfect walkies weather! Off we go.</string>
     <string name="caption_fog_nose">Misty\'s kind of weather. Sunny\'s nose knows the way.</string>
     <string name="caption_fog_garden">Can\'t see the end of the garden. Misty says it\'s still there.</string>
@@ -264,7 +265,7 @@
     </string-array>
     <string-array name="pet_caption_sunny">
         <item>Sunglasses on. It\'s a warm one today.</item>
-        <item>Warm out. Shady walks and plenty of water.</item>
+        <item>@string/caption_sunny_shady_walks</item>
         <item>Misty has claimed the sunniest windowsill.</item>
     </string-array>
     <string-array name="pet_caption_cloudy">

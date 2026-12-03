@@ -31,6 +31,7 @@ import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.rainOutlook
 import com.fangjet.weather.util.sunEvents
 import com.fangjet.weather.util.todayHighLow
+import com.fangjet.weather.util.withRainNow
 import com.fangjet.weather.util.withSunTimesToday
 import java.time.Instant
 import java.time.LocalDateTime
@@ -222,7 +223,7 @@ fun weatherScreen(
             } else {
                 WeatherScreen.Weather(
                     weatherScreenState(
-                        weather = forecastNow ?: reading,
+                        reading = forecastNow ?: reading,
                         showingForecast = forecastNow != null,
                         stale = staleErrorKey?.let { StaleReading(reading, it) },
                         forecast = forecast,
@@ -236,7 +237,7 @@ fun weatherScreen(
     }
 
 private fun weatherScreenState(
-    weather: CurrentWeather,
+    reading: CurrentWeather,
     showingForecast: Boolean,
     stale: StaleReading?,
     forecast: LoadingState<List<DayForecast>>,
@@ -246,6 +247,9 @@ private fun weatherScreenState(
 ): WeatherScreenState {
     val days = (forecast as? LoadingState.Success)?.data
     val forecastDays = days.orEmpty()
+    // Rain the 15-minute forecast has falling now shows on the hero (mood, icon and words) and in
+    // the walk rules, so nothing beside "Rain for the next 2 hours" says it's dry.
+    val weather = reading.withRainNow(forecastDays, nowEpochSeconds)
     val offset = weather.offsetSeconds
     val weatherToday = weather.withSunTimesToday(nowEpochSeconds)
     val iconCodeNow = weather.iconCodeAt(nowEpochSeconds)
@@ -292,6 +296,7 @@ private fun weatherScreenState(
         dark = dark,
         heroCaption = heroCaption(
             walk = walkAdvice?.now,
+            warning = walkAdvice?.warning,
             themeCaption = seasonalTheme?.captionAt(dark, localDateTime(nowEpochSeconds, offset)),
             mood = mood,
             nowEpochSeconds = nowEpochSeconds,

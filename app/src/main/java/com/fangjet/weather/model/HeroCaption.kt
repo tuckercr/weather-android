@@ -6,6 +6,7 @@ import com.fangjet.weather.domain.PetMood
 import com.fangjet.weather.domain.WalkCheck
 import com.fangjet.weather.domain.WalkLevel
 import com.fangjet.weather.domain.WalkReason
+import com.fangjet.weather.domain.WalkWarning
 import com.fangjet.weather.util.SkyCondition
 import com.fangjet.weather.util.WindForce
 import com.fangjet.weather.util.airNameRes
@@ -46,7 +47,9 @@ sealed interface HeroCaption {
 /**
  * The hero's caption for [mood] at [nowEpochSeconds], by the city's day and hour. Without a dog
  * ([hasDog] false), the captions leave out walks. A cloudy mood under a [partlyCloudy] sky gets
- * brighter captions than a grey one, and a [foggy] one captions about the fog.
+ * brighter captions than a grey one, and a [foggy] one captions about the fog. A [warning] of
+ * hurricane force wind later, which the walk card leads with, leaves out the captions that suggest
+ * a walk too.
  */
 fun heroCaption(
     walk: WalkCheck?,
@@ -57,6 +60,7 @@ fun heroCaption(
     hasDog: Boolean,
     partlyCloudy: Boolean,
     foggy: Boolean = false,
+    warning: WalkWarning? = null,
 ): HeroCaption {
     val local = Instant.ofEpochSecond(nowEpochSeconds).atOffset(ZoneOffset.ofTotalSeconds(utcOffsetSeconds))
     val day = local.dayOfYear
@@ -66,7 +70,9 @@ fun heroCaption(
     return HeroCaption.Weather(
         captions = mood.captionsRes(nightPart, hasDog = hasDog, partlyCloudy = partlyCloudy, foggy = foggy),
         noDogCaptions = mood.captionsRes(nightPart, hasDog = false, partlyCloudy = partlyCloudy, foggy = foggy),
-        leaveOutWalkSuggestions = walk != null && rulesOutWalkNow(walk),
+        leaveOutWalkSuggestions = walk != null &&
+            rulesOutWalkNow(walk, night = mood == PetMood.NIGHT) ||
+            warning is WalkWarning.Hurricane,
         leaveOutAfternoonOnly = local.hour < 12,
         day = day,
     )
@@ -156,6 +162,7 @@ val WALK_SUGGESTIONS = listOf(
     R.string.caption_partly_cloudy_ready,
     R.string.caption_fog_nose,
     R.string.caption_fog_close,
+    R.string.caption_sunny_shady_walks,
 )
 
 /** The captions that only make sense from noon in the city ("Nap weather"), left out before. */
@@ -163,8 +170,15 @@ val AFTERNOON_ONLY = listOf(
     R.string.caption_cloudy_nap,
 )
 
-/** Anything but the dark at a wait or worse. */
-internal fun rulesOutWalkNow(walk: WalkCheck): Boolean = walk.factors.any { it.reason != WalkReason.Dark && it.level >= WalkLevel.WAIT }
+/**
+ * Anything at a wait or worse. At [night] the dark doesn't count: the night's own captions ("Time
+ * for one last stroll?") are about the dark. By day it does, since outside the walking hours the
+ * walk card says there are no more walkies today, or gives the morning's time.
+ */
+internal fun rulesOutWalkNow(
+    walk: WalkCheck,
+    night: Boolean,
+): Boolean = walk.factors.any { it.level >= WalkLevel.WAIT && !(night && it.reason == WalkReason.Dark) }
 
 /**
  * When [walk] rules out more than a wait for a reason the scene can't show (the air, the pavement,

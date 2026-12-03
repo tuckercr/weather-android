@@ -35,6 +35,7 @@ class WeatherNotificationWorker @AssistedInject constructor(
         strings = context.resources.asStrings(),
         isDailyWeatherNotificationEnabled = remoteConfigRepository::dailyWeatherNotificationsEnabled,
         isWalkTimeRemotelyEnabled = remoteConfigRepository::walkTimeNotificationsEnabled,
+        isWalkCardRemotelyEnabled = remoteConfigRepository::walkCardEnabled,
         petWeatherThresholds = remoteConfigRepository::petWeatherThresholds,
         isBriefingEnabled = { preferencesRepository.notifyMorningBriefing.first() },
         hasDog = { preferencesRepository.showWalkCard.first() },

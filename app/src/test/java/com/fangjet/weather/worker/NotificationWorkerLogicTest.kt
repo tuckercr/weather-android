@@ -14,13 +14,21 @@ import com.fangjet.weather.domain.PetWeatherThresholds
 import com.fangjet.weather.domain.QuarterHour
 import com.fangjet.weather.domain.SavedLocation
 import com.fangjet.weather.domain.WalkAdvice
+import com.fangjet.weather.domain.WalkCheck
+import com.fangjet.weather.domain.WalkFactor
+import com.fangjet.weather.domain.WalkLevel
 import com.fangjet.weather.domain.WalkRating
+import com.fangjet.weather.domain.WalkReason
 import com.fangjet.weather.domain.WalkWarning
 import com.fangjet.weather.domain.WeatherUnits
+import com.fangjet.weather.domain.walkAdviceForReading
 import com.fangjet.weather.util.NextRain
+import com.fangjet.weather.util.WindForce
+import com.fangjet.weather.util.withRainNow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -394,8 +402,10 @@ class NotificationWorkerLogicTest {
 
     @Test
     fun `the briefing warns about hurricane force wind now or later today, and storms later`() {
-        assertEquals(BriefingWarning.HurricaneNow, warning(day(hurricane(8))))
+        // Now is the reading's wind, as on the walk card; the hour under way's forecast doesn't count.
         assertEquals(BriefingWarning.HurricaneNow, warning(day(), weather().copy(windSpeed = 80.0)))
+        assertNull(warning(day(hurricane(8))))
+        assertEquals(BriefingWarning.HurricaneFrom("9 AM"), warning(day(hurricane(8), hurricane(9))))
         assertEquals(BriefingWarning.HurricaneFrom("2 PM"), warning(day(hurricane(14))))
         assertEquals(BriefingWarning.StormsFrom("4 PM"), warning(day(storms(16))))
         // Hurricane force wins over storms, even earlier ones.
@@ -550,6 +560,41 @@ class NotificationWorkerLogicTest {
         }
 
     @Test
+    fun `with the walk card off in Remote Config, the briefing names no walk, and the nudge goes now`() =
+        runTest {
+            val dry = listOf(forecast(slots = (8..12).map { slot(it, rain = 0) }))
+            val posted = mutableListOf<WeatherNotification>()
+            var planned: Long? = null
+            logic(
+                fetchForecast = { _, _ -> kotlin.Result.success(dry) },
+                isWalkTimeEnabled = true,
+                isWalkCardRemotelyEnabled = false,
+                hasDog = true,
+                postNotification = { posted += it },
+                scheduleWalkTime = { planned = it },
+            ).doWork()
+
+            assertFalse(posted.single().body.contains("walk"))
+            // The briefing doesn't say it's a great time, so the Walk time switch's nudge does.
+            assertEquals(NOW, planned)
+        }
+
+    @Test
+    fun `the rain alert says walk now only when the walk card's verdict on now is a walk`() {
+        fun check(vararg factors: WalkFactor) = WalkCheck(factors.toList())
+
+        assertTrue(walkFitsBeforeRain(null))
+        assertTrue(walkFitsBeforeRain(check()))
+        assertTrue(walkFitsBeforeRain(check(WalkFactor(WalkReason.Wind(WindForce.FRESH_BREEZE), WalkLevel.FINE))))
+        // Rain in the verdict is rain now (the reading's): the coming shower is already left out.
+        assertFalse(walkFitsBeforeRain(check(WalkFactor(WalkReason.Rain(likely = true), WalkLevel.WAIT))))
+        // Anything else the walk card would wait for.
+        assertFalse(walkFitsBeforeRain(check(WalkFactor(WalkReason.Dark, WalkLevel.WAIT))))
+        assertFalse(walkFitsBeforeRain(check(WalkFactor(WalkReason.Heat, WalkLevel.POTTY_ONLY))))
+        assertFalse(walkFitsBeforeRain(check(WalkFactor(WalkReason.Storms(likely = true), WalkLevel.STAY_IN))))
+    }
+
+    @Test
     fun `the walk nudge goes when now is still a great time, and not when it's raining`() =
         runTest {
             val posted = mutableListOf<WeatherNotification>()
@@ -670,34 +715,6 @@ class NotificationWorkerLogicTest {
 
     // --- walk nudge warnings ---
 
-    private fun nudgeWarning(
-        walkHour: Int,
-        slots: List<HourlySlot>,
-    ) = walkNudgeWarning(DAY_START + walkHour * HOUR, slots, 0, PetWeatherThresholds.DEFAULT)
-
-    @Test
-    fun `the walk nudge warns about hurricane force wind or storms within 3 hours after the walk hour`() {
-        assertEquals(WalkWarning.Hurricane("12 PM"), nudgeWarning(10, day(hurricane(12))))
-        assertEquals(WalkWarning.Storms("1 PM"), nudgeWarning(10, day(storms(13))))
-        // The first one gives the time.
-        assertEquals(WalkWarning.Storms("11 AM"), nudgeWarning(10, day(storms(11), storms(12))))
-        // Hurricane force wins over storms, even earlier ones.
-        assertEquals(WalkWarning.Hurricane("1 PM"), nudgeWarning(10, day(storms(11), hurricane(13))))
-        // Beyond 3 hours, before the walk hour, or with no time: nothing.
-        assertNull(nudgeWarning(10, day(hurricane(14), storms(14))))
-        assertNull(nudgeWarning(10, day(hurricane(9), storms(9))))
-        assertNull(nudgeWarning(10, day() + hurricane(12).copy(epochSeconds = null, localHour = null)))
-        assertNull(nudgeWarning(10, day()))
-    }
-
-    @Test
-    fun `the walk nudge doesn't warn about the next day`() {
-        // Walk at 10 PM; hurricane force at midnight and storms at 1 AM are tomorrow.
-        val late = listOf(slot(22, rain = 0), slot(23, rain = 0), hurricane(24), storms(25))
-        assertNull(nudgeWarning(22, late))
-        assertEquals(WalkWarning.Hurricane("11 PM"), nudgeWarning(22, late + hurricane(23)))
-    }
-
     @Test
     fun `the walk nudge's warning replaces the bad-air sentence`() {
         fun body(warning: WalkWarning?) = buildWalkTimeContent(StringsXml, weather(cityName = "London"), "Smoky air today", warning).second
@@ -714,7 +731,7 @@ class NotificationWorkerLogicTest {
     }
 
     @Test
-    fun `the walk nudge at the walk time warns about the hours just after it`() =
+    fun `the walk nudge warns as the walk card does`() =
         runTest {
             val posted = mutableListOf<WeatherNotification>()
 
@@ -730,23 +747,129 @@ class NotificationWorkerLogicTest {
                     nowEpochSeconds = { NOW },
                 ).doWork()
 
-            // Now is 8:30, in the 8 AM hour: 9, 10 and 11 AM are within 3 hours, noon isn't.
+            // Now is 8:30: storms count within 6 hours (by 2:30 PM), hurricane force wind all day, as on
+            // the walk card.
             run(day(hurricane(11)))
             run(day(storms(10)))
-            run(day(storms(12)))
+            run(day(storms(14)))
+            run(day(storms(15)))
+            run(day(hurricane(19)))
 
-            assertEquals(
-                "72° and clear in London. Sunny's waiting by the door. Hurricane force winds from 11 AM, so be back by then.",
-                posted[0].body,
-            )
-            assertEquals("72° and clear in London. Sunny's waiting by the door. Storms from 10 AM, so be back by then.", posted[1].body)
-            assertEquals("72° and clear in London. Sunny's waiting by the door.", posted[2].body)
+            val door = "72° and clear in London. Sunny's waiting by the door."
+            assertEquals("$door Hurricane force winds from 11 AM, so be back by then.", posted[0].body)
+            assertEquals("$door Storms from 10 AM, so be back by then.", posted[1].body)
+            assertEquals("$door Storms from 2 PM, so be back by then.", posted[2].body)
+            assertEquals(door, posted[3].body)
+            // Hurricane force wind this evening: the card shows its Danger warning, and the nudge says so.
+            assertEquals("$door Hurricane force winds from 7 PM, so be back by then.", posted[4].body)
         }
 
     // --- rain alerts ---
 
     private fun rainFrom(startQuarter: Int) =
         listOf(forecast(quarters = (0 until 12).map { QuarterHour(NOW + it * 900L, if (it >= startQuarter) 0.5 else 0.0) }))
+
+    @Test
+    fun `rain the 15-minute forecast has falling now shows on the reading`() {
+        val wet = weather().withRainNow(rainFrom(0), NOW)
+        assertEquals("Rain", wet.conditionMain)
+        assertEquals("light rain", wet.description)
+        assertEquals("10d", wet.iconCode)
+        val heavySnow = listOf(forecast(quarters = (0 until 12).map { QuarterHour(NOW + it * 900L, 2.5, 3.0) }))
+        weather().copy(iconCode = "04n").withRainNow(heavySnow, NOW).let {
+            assertEquals("Snow", it.conditionMain)
+            assertEquals("heavy snow", it.description)
+            assertEquals("13n", it.iconCode)
+        }
+        // Only starting at 9:15, or no 15-minute forecast: the reading stands.
+        assertEquals(weather(), weather().withRainNow(rainFrom(3), NOW))
+        assertEquals(weather(), weather().withRainNow(emptyList(), NOW))
+        // The reading's own storm stands too.
+        val storm = weather().copy(conditionMain = "Thunderstorm", description = "thunderstorm", iconCode = "11d")
+        assertEquals(storm, storm.withRainNow(rainFrom(0), NOW))
+    }
+
+    @Test
+    fun `the 15-minute forecast decides whether the hour under way rules out a walk for rain`() {
+        fun now(
+            hourChance: Int,
+            quarters: List<QuarterHour>,
+            icon: String = "01d",
+        ) = walkAdviceForReading(
+            weather(),
+            listOf(
+                forecast(
+                    slots = listOf(slot(8, rain = hourChance).copy(iconCode = icon)) + (9..12).map {
+                        slot(it, rain = 0)
+                    },
+                    quarters = quarters,
+                ),
+            ),
+            PetWeatherThresholds.DEFAULT,
+            NOW,
+        )?.rating
+
+        // Dry now with rain from 9:15: the hour's 40% doesn't stop a walk now, so the card and the
+        // rain alert's "Walk now" agree.
+        assertEquals(WalkRating.GREAT, now(40, rainFrom(3).single().quarterHours))
+        // Wet now: rain, whatever the hour's chance.
+        assertNotEquals(WalkRating.GREAT, now(0, rainFrom(0).single().quarterHours))
+        // Without a 15-minute forecast the hour's chance stands, and a storm hour keeps its chance.
+        assertNotEquals(WalkRating.GREAT, now(40, emptyList()))
+        assertNotEquals(WalkRating.GREAT, now(80, rainFrom(3).single().quarterHours, icon = "11d"))
+    }
+
+    @Test
+    fun `the walk card isn't great while the 15-minute forecast has rain falling`() {
+        val dry = (8..12).map { slot(it, rain = 0) }
+
+        fun quarters(wetFrom: Int) = (0 until 12).map { QuarterHour(NOW + it * 900L, if (it >= wetFrom) 0.5 else 0.0) }
+
+        val raining = walkAdviceForReading(
+            weather(),
+            listOf(forecast(slots = dry, quarters = quarters(0))),
+            PetWeatherThresholds.DEFAULT,
+            NOW,
+        )!!
+        assertNotEquals(WalkRating.GREAT, raining.rating)
+        assertTrue(raining.now.factors.any { it.reason is WalkReason.Rain })
+        // Rain only on its way at 9:15: a walk now still fits.
+        val coming = walkAdviceForReading(
+            weather(),
+            listOf(forecast(slots = dry, quarters = quarters(3))),
+            PetWeatherThresholds.DEFAULT,
+            NOW,
+        )!!
+        assertEquals(WalkRating.GREAT, coming.rating)
+    }
+
+    @Test
+    fun `the rain alert says walk now only when the walk card would`() =
+        runTest {
+            val posted = mutableListOf<WeatherNotification>()
+            val rainAt915 = listOf(
+                forecast(
+                    slots = (8..12).map { slot(it, rain = 0) },
+                    quarters = (0 until 12).map { QuarterHour(NOW + it * 900L, if (it >= 3) 0.5 else 0.0) },
+                ),
+            )
+            val alerts = RainAlertLogic(
+                isEnabled = { true },
+                hasDog = { true },
+                lastAlertStart = { null },
+                setLastAlertStart = {},
+                postNotification = { posted += it },
+                strings = StringsXml,
+                nowEpochSeconds = { NOW },
+            )
+
+            alerts.check(london, weather(), rainAt915)
+            // Too hot for paws now (feels like 100°F): no "walk now".
+            alerts.check(london, weather(temperature = 102.0), rainAt915)
+
+            assertEquals("Rain on the way in London. Walk now or wait it out.", posted[0].body)
+            assertEquals("Rain on the way in London. Misty's staying in.", posted[1].body)
+        }
 
     @Test
     fun `rain alerts come within the hour before rain starts`() {
@@ -796,14 +919,14 @@ class NotificationWorkerLogicTest {
         }
 
     @Test
-    fun `rain alert text names the time and the city, and mentions the walk only with a dog`() {
+    fun `rain alert text names the time and the city, and mentions the walk only when one fits`() {
         val rain = NextRain.Starting(DAY_START + 15 * HOUR + 900, snow = false)
-        val (title, body) = buildRainAlertContent(StringsXml, rain, "Knoxville", 0, hasDog = true)
+        val (title, body) = buildRainAlertContent(StringsXml, rain, "Knoxville", 0, walkNow = true)
         assertEquals("Rain starting around 3:15 PM", title.replace('\u202F', ' '))
         assertEquals("Rain on the way in Knoxville. Walk now or wait it out.", body)
         assertEquals(
             "Rain on the way in Knoxville. Misty's staying in.",
-            buildRainAlertContent(StringsXml, rain, "Knoxville", 0, hasDog = false).second,
+            buildRainAlertContent(StringsXml, rain, "Knoxville", 0, walkNow = false).second,
         )
         assertTrue(
             buildRainAlertContent(
@@ -811,7 +934,7 @@ class NotificationWorkerLogicTest {
                 NextRain.Starting(DAY_START, snow = true),
                 "Oslo",
                 0,
-                hasDog = true,
+                walkNow = true,
             ).first.startsWith("Snow starting"),
         )
     }
@@ -918,6 +1041,7 @@ class NotificationWorkerLogicTest {
         isBriefingEnabled: Boolean = true,
         isWalkTimeEnabled: Boolean = false,
         isWalkTimeRemotelyEnabled: Boolean = true,
+        isWalkCardRemotelyEnabled: Boolean = true,
         hasDog: Boolean = false,
         scheduleWalkTime: (Long) -> Unit = {},
         freshCache: suspend (SavedLocation) -> CachedLocationWeather? = { null },
@@ -933,6 +1057,7 @@ class NotificationWorkerLogicTest {
         isBriefingEnabled = { isBriefingEnabled },
         isWalkTimeEnabled = { isWalkTimeEnabled },
         isWalkTimeRemotelyEnabled = { isWalkTimeRemotelyEnabled },
+        isWalkCardRemotelyEnabled = { isWalkCardRemotelyEnabled },
         hasDog = { hasDog },
         scheduleWalkTime = scheduleWalkTime,
         nowEpochSeconds = { NOW },
