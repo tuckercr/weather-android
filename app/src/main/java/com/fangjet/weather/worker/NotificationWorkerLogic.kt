@@ -10,6 +10,7 @@ import com.fangjet.weather.domain.PetMood
 import com.fangjet.weather.domain.PetWeatherThresholds
 import com.fangjet.weather.domain.SavedLocation
 import com.fangjet.weather.domain.WalkAdvice
+import com.fangjet.weather.domain.WalkCheck
 import com.fangjet.weather.domain.WalkRating
 import com.fangjet.weather.domain.WalkWarning
 import com.fangjet.weather.domain.hasBadAirForWalking
@@ -19,6 +20,7 @@ import com.fangjet.weather.domain.isPrecipitating
 import com.fangjet.weather.domain.notificationLocation
 import com.fangjet.weather.domain.petMoodAt
 import com.fangjet.weather.domain.walkAdviceForReading
+import com.fangjet.weather.domain.withHurricaneNow
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.SkyCondition
 import com.fangjet.weather.util.Strings
@@ -26,11 +28,12 @@ import com.fangjet.weather.util.WindForce
 import com.fangjet.weather.util.airNameOrPoorRes
 import com.fangjet.weather.util.dayOf
 import com.fangjet.weather.util.displayedRainChance
-import com.fangjet.weather.util.formatEpochTime
+import com.fangjet.weather.util.formatClockTime
 import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.skyCondition
 import com.fangjet.weather.util.todayHighLow
 import com.fangjet.weather.util.windForce
+import com.fangjet.weather.util.withRainNow
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -75,6 +78,9 @@ internal class NotificationWorkerLogic(
     private val isDailyWeatherNotificationEnabled: () -> Boolean = { true },
     // Remote Config walk_time_notifications_enabled: switches the walk nudge off for everyone.
     private val isWalkTimeRemotelyEnabled: () -> Boolean = { true },
+    // Remote Config walk_card_enabled: with the walk card hidden for everyone, the briefing names no
+    // walk time either, so it never gives one the screen doesn't.
+    private val isWalkCardRemotelyEnabled: () -> Boolean = { true },
     // Remote Config pet-mood and walk thresholds: the same mood and walk advice as the app.
     private val petWeatherThresholds: () -> PetWeatherThresholds = { PetWeatherThresholds.DEFAULT },
     // The user's switches in Settings.
@@ -90,9 +96,11 @@ internal class NotificationWorkerLogic(
 
         // My Location is named by the phone ("57° in Mountain View"), as on the app's own screen.
         val fresh = freshCache(location)
-        val weather = fresh?.weather ?: refreshWeather(location).getOrNull() ?: return Result.retry()
+        val reading = fresh?.weather ?: refreshWeather(location).getOrNull() ?: return Result.retry()
         val forecast = fresh?.forecast ?: refreshForecast(location).getOrNull()
         val now = nowEpochSeconds()
+        // Rain the 15-minute forecast has falling now, and the hour's hurricane, as on the screen.
+        val weather = forecast?.let { reading.withRainNow(it, now).withHurricaneNow(it, now) } ?: reading
         // Today by the city's date, as on the screen.
         val todayForecast = forecast?.dayOf(now, weather.offsetSeconds)
         val thresholds = runCatching { petWeatherThresholds() }.getOrDefault(PetWeatherThresholds.DEFAULT)
@@ -102,13 +110,15 @@ internal class NotificationWorkerLogic(
             runCatching { isDailyWeatherNotificationEnabled() }.getOrDefault(true) &&
             isBriefingEnabled()
 
+        // The briefing's walk sentence comes with a dog, and with the walk card on in Remote Config.
+        val briefingWalkOn = hasDog() && runCatching { isWalkCardRemotelyEnabled() }.getOrDefault(true)
         // Walk time only counts with a dog: Settings hides it otherwise, keeping its value.
         val walkTimeOn = runCatching { isWalkTimeRemotelyEnabled() }.getOrDefault(true) && isWalkTimeEnabled() && hasDog()
         if (walk != null && walkTimeOn) {
             when {
-                // Now is the time: the briefing says so (it mentions the walk with a dog, which the
-                // nudge needs too), or, without one, the nudge goes now.
-                walk.rating == WalkRating.GREAT -> if (!briefingOn) scheduleWalkTime(now)
+                // Now is the time: the briefing says so, or, when it doesn't (off, or with no walk
+                // sentence), the nudge goes now.
+                walk.rating == WalkRating.GREAT -> if (!(briefingOn && briefingWalkOn)) scheduleWalkTime(now)
                 !walk.bestTimeIsTomorrow ->
                     walk.bestTimeEpochSeconds
                         ?.takeIf { it - now >= MIN_WALK_LEAD_SECONDS }
@@ -119,7 +129,7 @@ internal class NotificationWorkerLogic(
         if (!briefingOn) return Result.success()
         val badAir = forecast?.let { badAirPhrase(strings, it, weather.offsetSeconds, now, thresholds) }
         val warning = briefingWarning(weather, forecast.orEmpty(), now, thresholds)
-        val (title, body) = buildBriefingContent(strings, weather, todayForecast, walk.takeIf { hasDog() }, badAir, warning)
+        val (title, body) = buildBriefingContent(strings, weather, todayForecast, walk.takeIf { briefingWalkOn }, badAir, warning)
         postNotification(
             WeatherNotification(
                 NotificationKind.MORNING_BRIEFING,
@@ -169,14 +179,12 @@ internal class WalkTimeLogic(
         val now = nowEpochSeconds()
         val walk = walkAdviceForReading(weather, forecast, thresholds, now)
         if (walk?.rating != WalkRating.GREAT) return Result.success()
-        val slots = forecast.flatMap { it.hourlySlots }
-        // The walk hour is the forecast hour under way now, as the walk advice reads it.
-        val walkHourStart = slots.mapNotNull { it.epochSeconds }.filter { it <= now }.maxOrNull() ?: now
         val (title, body) = buildWalkTimeContent(
             strings,
             weather,
             badAirPhrase(strings, forecast, weather.offsetSeconds, now, thresholds),
-            walkNudgeWarning(walkHourStart, slots, weather.offsetSeconds, thresholds),
+            // The walk card's own warning, so the nudge never says less than the card beside it.
+            walk.warning,
         )
         postNotification(
             WeatherNotification(
@@ -282,9 +290,9 @@ internal sealed interface BriefingWarning {
 }
 
 /**
- * Hurricane force wind now (the hour under way, or the reading's own wind or gusts, which the walk
- * card goes by), else hurricane force wind later today, else likely storms later today. Storms in the
- * hour under way aren't mentioned: the title already gives its weather.
+ * Hurricane force wind now (the reading's own wind or gusts, or the hour under way's forecast, as
+ * the walk card judges now), else hurricane force wind later today, else likely storms later today.
+ * Storms in the hour under way aren't mentioned: the title already gives the weather.
  */
 internal fun briefingWarning(
     weather: CurrentWeather,
@@ -292,8 +300,8 @@ internal fun briefingWarning(
     nowEpochSeconds: Long,
     thresholds: PetWeatherThresholds,
 ): BriefingWarning? {
-    val hours = restOfDay(forecast, weather.offsetSeconds, nowEpochSeconds)
-    val (underWay, later) = hours.partition { (it.epochSeconds ?: Long.MAX_VALUE) <= nowEpochSeconds }
+    val (underWay, later) = restOfDay(forecast, weather.offsetSeconds, nowEpochSeconds)
+        .partition { (it.epochSeconds ?: Long.MAX_VALUE) <= nowEpochSeconds }
     val readingHurricane = windForce(weather.windSpeed, weather.units) >= WindForce.HURRICANE ||
         weather.windGust?.let { windForce(it, weather.units) >= WindForce.HURRICANE } == true
     if (readingHurricane || underWay.any(::isHurricaneForce)) return BriefingWarning.HurricaneNow
@@ -377,35 +385,11 @@ private fun walkSentence(
     return listOfNotNull(walkNow, shortOne).joinToString(" ")
 }
 
-/** How far after the walk hour's start the walk nudge looks for hurricane force wind and storms. */
-private const val WALK_NUDGE_AHEAD_SECONDS = 3 * 60 * 60L
-
-/**
- * Hurricane force wind, or else likely storms, in the forecast hours after the walk hour (starting
- * at [walkHourStart]) that start within [WALK_NUDGE_AHEAD_SECONDS] of it, on the same city day.
- * An hour without a time doesn't count. Same rule as iOS's `NotificationPlanner.walkNudgeWarning`.
- */
-internal fun walkNudgeWarning(
-    walkHourStart: Long,
-    slots: List<HourlySlot>,
-    utcOffsetSeconds: Int,
-    thresholds: PetWeatherThresholds,
-): WalkWarning? {
-    fun localDay(epochSeconds: Long) = Math.floorDiv(epochSeconds + utcOffsetSeconds, 86_400L)
-    val after = slots
-        .filter { slot ->
-            val start = slot.epochSeconds ?: return@filter false
-            start > walkHourStart && start - walkHourStart <= WALK_NUDGE_AHEAD_SECONDS && localDay(start) == localDay(walkHourStart)
-        }.sortedBy { it.epochSeconds }
-    after.firstOrNull(::isHurricaneForce)?.let { return WalkWarning.Hurricane(it.timeLabel) }
-    after.firstOrNull { hasLikelyStorms(it, thresholds) }?.let { return WalkWarning.Storms(it.timeLabel) }
-    return null
-}
-
 /**
  * "Time for a walk" / "64° and clear in Knoxville. Sunny's waiting by the door. Smoky air today, so a
- * short one." Hurricane force wind or storms soon after ([warning], from [walkNudgeWarning]) take the
- * bad-air sentence's place: "Storms from 4 PM, so be back by then."
+ * short one." Hurricane force wind or storms later ([warning], the walk card's [WalkAdvice.warning]:
+ * storms within 6 hours, hurricane force wind for the rest of the day too) take the bad-air
+ * sentence's place: "Storms from 4 PM, so be back by then."
  */
 internal fun buildWalkTimeContent(
     strings: Strings,
@@ -471,27 +455,38 @@ internal fun rainAlertFor(
 }
 
 /**
- * "Rain starting around 3:15 PM" / "Rain on the way in Knoxville. Walk now or wait it out.", or
- * without a dog, "Misty's staying in."
+ * "Rain starting around 3:15 PM" / "Rain on the way in Knoxville. Walk now or wait it out." when
+ * [walkNow] (a dog, and nothing but the rain in the way of a walk: [walkFitsBeforeRain]), otherwise
+ * "Misty's staying in."
  */
 internal fun buildRainAlertContent(
     strings: Strings,
     rain: NextRain.Starting,
     cityName: String,
     utcOffsetSeconds: Int,
-    hasDog: Boolean,
+    walkNow: Boolean,
 ): Pair<String, String> {
-    val time = formatEpochTime(rain.epochSeconds, utcOffsetSeconds)
+    // On the hour "3 PM", as on the walk card and the hourly strip.
+    val time = formatClockTime(rain.epochSeconds, utcOffsetSeconds)
     // The title is the screen's next-rain line.
     val title = strings.get(if (rain.snow) R.string.next_snow_starting else R.string.next_rain_starting, time)
     val body = when {
-        rain.snow && hasDog -> R.string.notif_snow_body_dog
+        rain.snow && walkNow -> R.string.notif_snow_body_dog
         rain.snow -> R.string.notif_snow_body_no_dog
-        hasDog -> R.string.notif_rain_body_dog
+        walkNow -> R.string.notif_rain_body_dog
         else -> R.string.notif_rain_body_no_dog
     }
     return title to strings.get(body, cityName)
 }
+
+/**
+ * Whether "Walk now or wait it out" fits [walk], the walk rules' verdict on now: only when the walk
+ * card would say now is a great time. The rain the alert is about doesn't stand in the way, since
+ * the 15-minute forecast says it's dry now ([slotsForWalk] leaves the hour's chance out then); rain
+ * in the reading, the dark, heat, hot pavement, bad air, wind or storms do. No verdict (no forecast
+ * hours) doesn't stop it.
+ */
+internal fun walkFitsBeforeRain(walk: WalkCheck?): Boolean = walk == null || walk.isWalkable
 
 /**
  * After a background refresh of the notification city, alerts about rain or snow starting within
@@ -506,6 +501,11 @@ internal class RainAlertLogic(
     private val postNotification: (WeatherNotification) -> Unit,
     // The notifications' text, from strings.xml.
     private val strings: Strings,
+    // Remote Config walk thresholds: whether to say "Walk now" goes by the walk card's rules.
+    private val petWeatherThresholds: () -> PetWeatherThresholds = { PetWeatherThresholds.DEFAULT },
+    // Remote Config walk_card_enabled: with the walk card hidden for everyone, the alert doesn't
+    // suggest a walk either, as the briefing doesn't.
+    private val isWalkCardRemotelyEnabled: () -> Boolean = { true },
     private val nowEpochSeconds: () -> Long = { Instant.now().epochSecond },
 ) {
     suspend fun check(
@@ -514,8 +514,19 @@ internal class RainAlertLogic(
         forecast: List<DayForecast>?,
     ) {
         if (weather == null || forecast == null || !isEnabled()) return
-        val rain = rainAlertFor(forecast, nowEpochSeconds(), weather.offsetSeconds, lastAlertStart()) ?: return
-        val (title, body) = buildRainAlertContent(strings, rain, weather.cityName, weather.offsetSeconds, hasDog())
+        val now = nowEpochSeconds()
+        val rain = rainAlertFor(forecast, now, weather.offsetSeconds, lastAlertStart()) ?: return
+        val walkNow = hasDog() &&
+            runCatching { isWalkCardRemotelyEnabled() }.getOrDefault(true) &&
+            walkFitsBeforeRain(
+                walkAdviceForReading(
+                    weather,
+                    forecast,
+                    runCatching { petWeatherThresholds() }.getOrDefault(PetWeatherThresholds.DEFAULT),
+                    now,
+                )?.now,
+            )
+        val (title, body) = buildRainAlertContent(strings, rain, weather.cityName, weather.offsetSeconds, walkNow)
         val mood = if (rain.snow) PetMood.SNOW else PetMood.RAIN
         postNotification(WeatherNotification(NotificationKind.RAIN, title, body, mood, (location.latitude ?: 0.0) < 0))
         setLastAlertStart(rain.epochSeconds)

@@ -1,6 +1,7 @@
 package com.fangjet.weather.util
 
 import com.fangjet.weather.domain.HourlySlot
+import com.fangjet.weather.domain.LIKELY_RAIN_CHANCE
 import com.fangjet.weather.domain.RainOutlookSettings
 import com.fangjet.weather.domain.WeatherUnits
 import org.junit.Assert.assertEquals
@@ -82,8 +83,14 @@ class RainOutlookTest {
     // --- the headline ---
 
     @Test
-    fun `likely now when the peak of 50 percent or more is the current hour`() {
-        assertEquals(RainOutlookHeadline.Likely(null), outlook(slots(50, 40, 20))?.headline)
+    fun `likely now when the peak of 60 percent or more is the current hour`() {
+        assertEquals(RainOutlookHeadline.Likely(null), outlook(slots(60, 40, 20))?.headline)
+    }
+
+    @Test
+    fun `likely starts where the walk card's rain does, so 50 percent is only a chance`() {
+        assertEquals(60, LIKELY_RAIN_CHANCE)
+        assertEquals(RainOutlookHeadline.Chance(null), outlook(slots(50, 40, 20))?.headline)
     }
 
     @Test
@@ -92,7 +99,7 @@ class RainOutlookTest {
     }
 
     @Test
-    fun `a chance now or around the peak hour under 50 percent`() {
+    fun `a chance now or around the peak hour under 60 percent`() {
         assertEquals(RainOutlookHeadline.Chance(null), outlook(slots(44, 30, 0))?.headline)
         assertEquals(RainOutlookHeadline.Chance("4 PM"), outlook(slots(10, 30, 20))?.headline)
     }
@@ -148,9 +155,9 @@ class RainOutlookTest {
 
     @Test
     fun `likely goes by the chance as shown`() {
-        // 45% shows as 50%, 44% as 40%.
-        assertEquals(RainOutlookHeadline.Likely("4 PM"), outlook(slots(20, 45, 30))?.headline)
-        assertEquals(RainOutlookHeadline.Chance("4 PM"), outlook(slots(20, 44, 30))?.headline)
+        // 55% shows as 60%, 54% as 50%.
+        assertEquals(RainOutlookHeadline.Likely("4 PM"), outlook(slots(20, 55, 30))?.headline)
+        assertEquals(RainOutlookHeadline.Chance("4 PM"), outlook(slots(20, 54, 30))?.headline)
     }
 
     @Test

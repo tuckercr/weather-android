@@ -98,7 +98,13 @@ class DebugNotifications : BroadcastReceiver() {
             val now = ZonedDateTime.now()
             val start = now.plusHours(1).toEpochSecond()
             val (title, body) =
-                buildRainAlertContent(context.resources.asStrings(), NextRain.Starting(start, snow), city, now.offset.totalSeconds, hasDog)
+                buildRainAlertContent(
+                    context.resources.asStrings(),
+                    NextRain.Starting(start, snow),
+                    city,
+                    now.offset.totalSeconds,
+                    walkNow = hasDog,
+                )
             WeatherNotification(
                 NotificationKind.RAIN,
                 title,

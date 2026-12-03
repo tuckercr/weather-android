@@ -6,6 +6,10 @@ Finished items move to Done at the bottom.
 
 ## Do soon
 
+- Decided (12-02): storms stay as they are. The 8:30 briefing names likely storms for the whole
+  day (it's the day's summary); the walk card only within 6 hours (it's about now). They never
+  contradict: the card names the storms from 6 hours before. Both apps.
+
 - [ ] **Android: the city search in SEARCH.md**, assigned to a new developer. iOS has had it since
       11-06, so until it lands the apps differ: Open-Meteo prefix search with the OpenWeather
       fallback, filtering, county labels, sorting with the size guard, text after a comma, US ZIP
@@ -397,6 +401,48 @@ settings and permissions; and the domain rules are out of the UI layer. Still to
 
 ## Done
 
+- [x] **Walk messaging after the rain** (12-02, both apps): Three follow-ups to the walk
+      messaging rules: (1) after "Good until 2:30 PM, then rain", "Good again" starts when the
+      15-minute forecast has the rain stopping ("Good again 2:45 to 5 PM"), through the walkable
+      hours after (Android `windowAfterRain`); when it doesn't stop within those 2 hours, the hourly
+      forecast's next walkable hour after them ("Good again 7 to 9 PM"), decided 12-03; a window
+      under an hour after the rain is skipped for the next spell, decided 12-03;
+      (2) times from the 15-minute forecast read "3 PM" on the hour, as the hourly labels do, on
+      the walk card, the next-rain line, the rain outlook's headline and the rain alert
+      (`formatClockTime`); (3) the hour under way's hurricane force wind, which the walk card and
+      briefing count as now, also shows on the Wind tile and in the briefing's reading: its speed
+      and direction replace the reading's (`CurrentWeather.withHurricaneNow`). (12-02)
+- [x] **Hero captions follow the walk card** (12-02, both apps): Three mismatches where the
+      hero suggested a walk while the walk card didn't: (1) daylight outside the walking hours
+      (a summer 9 PM, or 6 AM): the dark now rules out the walk captions by day, and only at night
+      (the night mood) is it ignored, so "Time for one last stroll?" stays; (2) hurricane force wind
+      due later (`WalkWarning.Hurricane`) rules them out too, while storms later don't, since the
+      card still says "Now is a great time. Storms from 5 PM."; (3) "Warm out. Shady walks and
+      plenty of water." is now one of the walk suggestions. Android: `rulesOutWalkNow(walk, night)`,
+      `heroCaption(warning = ...)` and `WALK_SUGGESTIONS` in `model/HeroCaption.kt`. iOS:
+      `PetMood.heroCaption` and its walk suggestions. (12-02)
+- [x] **Walk messaging follows one set of rules** (12-02, both apps): (1) The rain outlook's
+      "Rain likely" starts at 60%, the walk card's "then rain" (`LIKELY_RAIN_CHANCE`), not 50%; the
+      dashed line stays at 50%. (2) Where there's a 15-minute forecast it decides rain now: rain
+      falling in it counts as raining now for the walk rules, and the hero shows it (mood, caption,
+      icon and words, "light rain"; Android `CurrentWeather.withRainNow` in `util/NextRain.kt`, also
+      used for the briefing's title and picture); dry in it leaves the hour under way's rain chance
+      out of the walk rules (`slotsForWalk`), except a storm hour. (3) The rain alert says "Walk now
+      or wait it out." only when the walk card would say now is a great time, otherwise "Misty's
+      staying in." (`walkFitsBeforeRain`), and never with `walk_card_enabled` off. (4) With
+      `walk_card_enabled` off the briefing has no walk sentence, and a great time at 8:30 then gets
+      the walk nudge instead. (5) Rain the 15-minute forecast has starting before the walk spell
+      ends ends it there: "Good until 2:30 PM, then rain." (`walkAdviceFor(rainStart = ...)`). (12-02)
+- [x] **Hurricane warnings line up** (12-02, both apps): (1) The walk card warns of hurricane
+      force wind for the rest of the city's day, not just the next 6 hours (still 6 for storms),
+      so it never stays quiet about a hurricane the 8:30 briefing named. (2) Hurricane force wind in
+      the hour under way's forecast counts as now on both the walk card (Danger) and the briefing
+      ("Stay inside"), as well as in the reading, which can lag a storm; before, only the briefing
+      counted it, so the two disagreed. Android:
+      `walkWarning` in `WalkAdvisor.kt` and `briefingWarning`. (3) The walk nudge's warning is
+      the walk card's own (`WalkAdvice.warning`), so it no longer says "Time for a walk" with no
+      warning while the card shows Danger for a hurricane this evening; its separate 3-hour rule
+      (`walkNudgeWarning`, iOS `NotificationPlanner.walkNudgeWarning`) is gone. (12-02)
 - [x] **OpenWeather fallback tested** (11-19): both apps work on OpenWeather alone (debug builds
       on both phones, 11-17 to 11-19). Remote Config's debug-build overrides of
       `open_meteo_enabled` were removed and deployed on 11-19; the "Android debug builds" and "iOS

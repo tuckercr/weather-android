@@ -1,6 +1,7 @@
 package com.fangjet.weather.util
 
 import com.fangjet.weather.domain.HourlySlot
+import com.fangjet.weather.domain.LIKELY_RAIN_CHANCE
 import com.fangjet.weather.domain.RainOutlookSettings
 import com.fangjet.weather.domain.WeatherUnits
 import com.fangjet.weather.domain.shownRainChance
@@ -32,7 +33,7 @@ sealed interface RainOutlookHeadline {
         val nextRain: com.fangjet.weather.util.NextRain,
     ) : RainOutlookHeadline
 
-    /** The peak is [LIKELY_CHANCE] or more: "Rain likely now", or around [hour] when it's later. */
+    /** The peak is [LIKELY_RAIN_CHANCE] or more, as for the walk card's "then rain": "Rain likely now", or around [hour] when it's later. */
     data class Likely(
         val hour: String?,
     ) : RainOutlookHeadline
@@ -69,9 +70,6 @@ data class RainBar(
     val compactHour: String get() = hour.filterNot(Char::isWhitespace)
 }
 
-/** From this chance the headline says rain is likely rather than a chance. */
-const val LIKELY_CHANCE = 50
-
 private const val MIN_TOTAL_MM = 0.5
 private const val MIN_TOTAL_INCHES = 0.01
 private const val MIN_BAR_MM = 0.1
@@ -107,7 +105,7 @@ fun rainOutlook(
     val peakHour = window[peak].timeLabel.takeIf { peak > 0 }
     val headline = when {
         nextRain != null -> RainOutlookHeadline.NextRain(nextRain)
-        chances[peak] >= LIKELY_CHANCE -> RainOutlookHeadline.Likely(peakHour)
+        chances[peak] >= LIKELY_RAIN_CHANCE -> RainOutlookHeadline.Likely(peakHour)
         else -> RainOutlookHeadline.Chance(peakHour)
     }
     return RainOutlook(

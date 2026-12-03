@@ -137,6 +137,7 @@ import com.fangjet.weather.util.ReadingDay
 import com.fangjet.weather.util.SunEvent
 import com.fangjet.weather.util.UpdatePrompt
 import com.fangjet.weather.util.displayedRainChance
+import com.fangjet.weather.util.formatClockTime
 import com.fangjet.weather.util.formatEpochTime
 import com.fangjet.weather.util.hourlyStrip
 import com.fangjet.weather.util.isCalmWind
@@ -872,11 +873,11 @@ internal fun nextRainText(
     when (nextRain) {
         is NextRain.Starting -> stringResource(
             if (nextRain.snow) R.string.next_snow_starting else R.string.next_rain_starting,
-            formatEpochTime(nextRain.epochSeconds, utcOffsetSeconds),
+            formatClockTime(nextRain.epochSeconds, utcOffsetSeconds),
         )
         is NextRain.Stopping -> stringResource(
             if (nextRain.snow) R.string.next_snow_stopping else R.string.next_rain_stopping,
-            formatEpochTime(nextRain.epochSeconds, utcOffsetSeconds),
+            formatClockTime(nextRain.epochSeconds, utcOffsetSeconds),
         )
         is NextRain.Continuing -> stringResource(if (nextRain.snow) R.string.next_snow_continuing else R.string.next_rain_continuing)
     }
