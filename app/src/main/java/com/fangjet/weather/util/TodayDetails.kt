@@ -311,7 +311,7 @@ enum class WindForce {
     HURRICANE,
 }
 
-private const val METERS_PER_SECOND_PER_MPH = 0.44704
+internal const val METERS_PER_SECOND_PER_MPH = 0.44704
 
 // The WMO upper bounds of each force, in m/s.
 private val BEAUFORT_UPPER_BOUNDS = listOf(0.3, 1.6, 3.4, 5.5, 8.0, 10.8, 13.9, 17.2, 20.8, 24.5, 28.5, 32.7)

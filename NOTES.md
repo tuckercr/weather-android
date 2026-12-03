@@ -26,7 +26,9 @@ Finished items move to Done at the bottom.
       staying in." (`walkFitsBeforeRain`), and never with `walk_card_enabled` off. (4) With
       `walk_card_enabled` off the briefing has no walk sentence, and a great time at 8:30 then gets
       the walk nudge instead. (5) Rain the 15-minute forecast has starting before the walk spell
-      ends ends it there: "Good until 2:30 PM, then rain." (`walkAdviceFor(rainStart = ...)`). (12-02)
+      ends ends it there: "Good until 2:30 PM, then rain." (`walkAdviceFor(rainStart = ...)`), and
+      "Good again" starts when the 15-minute forecast has it stopping (`windowAfterRain`), not at the
+      next hour that isn't walkable; on-the-hour times read "3 PM" (`formatClockTime`). (12-02)
 - Decided (12-02): storms stay as they are. The 8:30 briefing names likely storms for the whole
   day (it's the day's summary); the walk card only within 6 hours (it's about now). They never
   contradict: the card names the storms from 6 hours before. Both apps.
@@ -35,7 +37,9 @@ Finished items move to Done at the bottom.
       so it never stays quiet about a hurricane the 8:30 briefing named. (2) Hurricane force wind in
       the hour under way's forecast counts as now on both the walk card (Danger) and the briefing
       ("Stay inside"), as well as in the reading, which can lag a storm; before, only the briefing
-      counted it, so the two disagreed. Android:
+      counted it, so the two disagreed. The Wind tile shows that wind too (the reading takes the
+      hour's speed and direction, Android `CurrentWeather.withHurricaneNow`, also used for the
+      briefing), so it doesn't show a breeze beside "Stay inside". Android:
       `walkWarning` in `WalkAdvisor.kt` and `briefingWarning`. (3) The walk nudge's warning is
       the walk card's own (`WalkAdvice.warning`), so it no longer says "Time for a walk" with no
       warning while the card shows Danger for a hurricane this evening; its separate 3-hour rule

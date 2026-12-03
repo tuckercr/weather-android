@@ -20,6 +20,7 @@ import com.fangjet.weather.domain.isPrecipitating
 import com.fangjet.weather.domain.notificationLocation
 import com.fangjet.weather.domain.petMoodAt
 import com.fangjet.weather.domain.walkAdviceForReading
+import com.fangjet.weather.domain.withHurricaneNow
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.SkyCondition
 import com.fangjet.weather.util.Strings
@@ -98,8 +99,8 @@ internal class NotificationWorkerLogic(
         val reading = fresh?.weather ?: refreshWeather(location).getOrNull() ?: return Result.retry()
         val forecast = fresh?.forecast ?: refreshForecast(location).getOrNull()
         val now = nowEpochSeconds()
-        // Rain the 15-minute forecast has falling now, in the title and picture, as on the screen.
-        val weather = forecast?.let { reading.withRainNow(it, now) } ?: reading
+        // Rain the 15-minute forecast has falling now, and the hour's hurricane, as on the screen.
+        val weather = forecast?.let { reading.withRainNow(it, now).withHurricaneNow(it, now) } ?: reading
         // Today by the city's date, as on the screen.
         val todayForecast = forecast?.dayOf(now, weather.offsetSeconds)
         val thresholds = runCatching { petWeatherThresholds() }.getOrDefault(PetWeatherThresholds.DEFAULT)

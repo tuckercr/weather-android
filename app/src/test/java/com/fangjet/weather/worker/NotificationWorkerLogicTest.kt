@@ -22,10 +22,13 @@ import com.fangjet.weather.domain.WalkOutlook
 import com.fangjet.weather.domain.WalkRating
 import com.fangjet.weather.domain.WalkReason
 import com.fangjet.weather.domain.WalkWarning
+import com.fangjet.weather.domain.WalkWindow
 import com.fangjet.weather.domain.WeatherUnits
 import com.fangjet.weather.domain.walkAdviceForReading
+import com.fangjet.weather.domain.withHurricaneNow
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.WindForce
+import com.fangjet.weather.util.windForce
 import com.fangjet.weather.util.withRainNow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -846,6 +849,55 @@ class NotificationWorkerLogicTest {
         assertEquals(WalkRating.GREAT, coming.rating)
         // Good until the rain, by the 15-minute forecast, not until the next hour that isn't walkable.
         assertEquals(WalkOutlook.Until("9:15 AM", WalkChange.RAIN), coming.outlook)
+    }
+
+    @Test
+    fun `after rain the 15-minute forecast has starting soon, the walk card says when it's good again`() {
+        // Dry hours to 10 AM; 11 AM is too wet to walk.
+        val hours = (8..12).map { slot(it, rain = if (it == 11) 80 else 0) }
+
+        fun advice(wet: (Int) -> Boolean) =
+            walkAdviceForReading(
+                weather(),
+                listOf(forecast(slots = hours, quarters = (0 until 12).map { QuarterHour(NOW + it * 900L, if (wet(it)) 0.5 else 0.0) })),
+                PetWeatherThresholds.DEFAULT,
+                NOW,
+            )!!
+
+        // A shower from 9:15 to 9:45: "Good until 9:15 AM, then rain. Good again 9:45 to 11 AM.", not
+        // the hour after 11 AM.
+        val shower = advice { it in 3..4 }
+        assertEquals(WalkOutlook.Until("9:15 AM", WalkChange.RAIN), shower.outlook)
+        assertEquals(WalkWindow(startLabel = "9:45 AM", endLabel = "11 AM", isTomorrow = false), shower.nextWindow)
+        // Rain from 9 o'clock reads "9 AM", as the hours do, and with no end to it in the 15-minute
+        // forecast there's no "Good again".
+        val settled = advice { it >= 2 }
+        assertEquals(WalkOutlook.Until("9 AM", WalkChange.RAIN), settled.outlook)
+        assertNull(settled.nextWindow)
+    }
+
+    @Test
+    fun `the hour under way's hurricane force wind shows on the reading, as the walk card counts it`() {
+        val hurricaneHour = listOf(
+            forecast(
+                slots =
+                    listOf(slot(8, rain = 0).copy(windSpeed = 80.0, windDeg = 220)) + (9..12).map { slot(it, rain = 0) },
+            ),
+        )
+        val shown = weather().withHurricaneNow(hurricaneHour, NOW)
+        // The Wind tile reads 80 mph from the south-west, not the reading's breeze.
+        assertEquals(80.0, shown.windSpeed, 0.0)
+        assertEquals(220, shown.windDeg)
+        assertEquals(WindForce.HURRICANE, windForce(shown.windSpeed, shown.units))
+        // In metric, the forecast's mph become m/s.
+        val metric = weather().copy(units = WeatherUnits.METRIC, windSpeed = 5.0).withHurricaneNow(hurricaneHour, NOW)
+        assertEquals(80.0 * 0.44704, metric.windSpeed, 0.001)
+        // Only the hour under way, and only when the reading has less.
+        assertEquals(weather(), weather().withHurricaneNow(listOf(forecast(slots = (8..12).map { slot(it, rain = 0) })), NOW))
+        val later = listOf(forecast(slots = listOf(slot(8, rain = 0), slot(9, rain = 0).copy(windSpeed = 80.0))))
+        assertEquals(weather(), weather().withHurricaneNow(later, NOW))
+        val stormy = weather().copy(windSpeed = 90.0)
+        assertEquals(stormy, stormy.withHurricaneNow(hurricaneHour, NOW))
     }
 
     @Test

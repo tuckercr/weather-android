@@ -1,8 +1,9 @@
 package com.fangjet.weather.domain
 
+import com.fangjet.weather.util.METERS_PER_SECOND_PER_MPH
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.WindForce
-import com.fangjet.weather.util.formatEpochTime
+import com.fangjet.weather.util.formatClockTime
 import com.fangjet.weather.util.fromCurrentSlot
 import com.fangjet.weather.util.isDarkAt
 import com.fangjet.weather.util.nextRain
@@ -142,6 +143,8 @@ private const val DANGER_AHEAD_SECONDS = 6 * 60 * 60L
 
 private const val SECONDS_PER_DAY = 86_400L
 
+private const val SECONDS_PER_HOUR = 3_600L
+
 /**
  * A chance of rain at or above this is "rain"; from the walk limit up to it, "maybe rain". The rain
  * outlook's "Rain likely" starts here too, so the two cards never disagree on what's likely.
@@ -203,14 +206,14 @@ fun walkAdviceFor(
     darkNow: Boolean = false,
     hasDog: Boolean = true,
     rainStart: NextRain.Starting? = null,
+    rainEnd: Long? = null,
 ): WalkAdvice? {
     val slots = upcoming
         .take(LOOKAHEAD_SLOTS)
         .filter { slot -> slot.epochSeconds.let { it == null || it < nowEpochSeconds + LOOKAHEAD_SECONDS } }
     if (slots.isEmpty()) return null
     val first = slots.first()
-    val hurricaneUnderWay = (first.epochSeconds ?: Long.MAX_VALUE) <= nowEpochSeconds && isHurricaneForce(first)
-    val gustNow = if (hurricaneUnderWay) WindForce.HURRICANE else gustForceNow
+    val gustNow = if (hurricaneUnderWay(slots, nowEpochSeconds) != null) WindForce.HURRICANE else gustForceNow
     val check = walkCheckFor(first, thresholds, currentFeelsLikeC, conditionNow, windForceNow, gustNow, darkNow, hasDog)
     val firstGoodIndex = slots.indices.drop(1).firstOrNull { slots[it].isWalkable(thresholds) }
     val rating = walkRating(check, hasBetterTime = firstGoodIndex != null)
@@ -221,20 +224,37 @@ fun walkAdviceFor(
     // isn't walkable; the next spell is the walkable hour after that, if the day ahead has one.
     fun spellEnd(start: Int) = upcoming.indices.drop(start + 1).firstOrNull { !upcoming[it].isWalkable(thresholds) }
     val spellEnd = (if (rating == WalkRating.GREAT) 0 else bestIndex)?.let(::spellEnd)
-    val nextWindow = spellEnd
-        ?.let { end -> slots.indices.drop(end + 1).firstOrNull { slots[it].isWalkable(thresholds) } }
-        ?.let { start ->
-            WalkWindow(
-                startLabel = slots[start].timeLabel,
-                endLabel = spellEnd(start)?.let { upcoming[it].timeLabel },
-                isTomorrow = slots[start].epochSeconds?.let { isNextDay(it, nowEpochSeconds, utcOffsetSeconds) } == true,
-            )
-        }
-    val bestIsTomorrow = bestSlot?.epochSeconds?.let { isNextDay(it, nowEpochSeconds, utcOffsetSeconds) } == true
-    val outlook = if (rating == WalkRating.GREAT) {
-        walkOutlook(slots, check, sunsetEpochSeconds, nowEpochSeconds, utcOffsetSeconds, rainStart, thresholds)
+    // A walk now cut short by rain or snow the 15-minute forecast has starting before the hourly spell
+    // ends: "Good until 2:30 PM, then rain".
+    val rainCut = rainStart?.takeIf { start ->
+        rating == WalkRating.GREAT &&
+            start.epochSeconds > nowEpochSeconds &&
+            start.epochSeconds <= nowEpochSeconds + OUTLOOK_SECONDS &&
+            start.epochSeconds < (spellEnd?.let { upcoming[it].epochSeconds } ?: Long.MAX_VALUE)
+    }
+    val nextWindow = if (rainCut != null) {
+        // Good again once the 15-minute forecast has the rain stopping, from the first walkable hour
+        // on: "Good again 2:45 to 5 PM". Nothing when it doesn't stop within its 2 hours.
+        rainEnd?.let { stop -> windowAfterRain(slots, upcoming, stop, nowEpochSeconds, utcOffsetSeconds, thresholds) }
     } else {
-        null
+        spellEnd
+            ?.let { end -> slots.indices.drop(end + 1).firstOrNull { slots[it].isWalkable(thresholds) } }
+            ?.let { start ->
+                WalkWindow(
+                    startLabel = slots[start].timeLabel,
+                    endLabel = spellEnd(start)?.let { upcoming[it].timeLabel },
+                    isTomorrow = slots[start].epochSeconds?.let { isNextDay(it, nowEpochSeconds, utcOffsetSeconds) } == true,
+                )
+            }
+    }
+    val bestIsTomorrow = bestSlot?.epochSeconds?.let { isNextDay(it, nowEpochSeconds, utcOffsetSeconds) } == true
+    val outlook = when {
+        rainCut != null -> WalkOutlook.Until(
+            formatClockTime(rainCut.epochSeconds, utcOffsetSeconds),
+            if (rainCut.snow) WalkChange.SNOW else WalkChange.RAIN,
+        )
+        rating == WalkRating.GREAT -> walkOutlook(slots, check, sunsetEpochSeconds, nowEpochSeconds, thresholds)
+        else -> null
     }
     return WalkAdvice(
         rating,
@@ -303,6 +323,8 @@ fun walkAdviceForReading(
     hasDog: Boolean = true,
 ): WalkAdvice? {
     val today = weather.withSunTimesToday(nowEpochSeconds)
+    val quarters = forecast.firstOrNull()?.quarterHours.orEmpty()
+    val rainStart = nextRain(quarters, nowEpochSeconds) as? NextRain.Starting
     return walkAdviceFor(
         weather.units.toCelsius(weather.feelsLike),
         slotsForWalk(forecast, nowEpochSeconds),
@@ -314,10 +336,41 @@ fun walkAdviceForReading(
         windForceNow = windForce(weather.windSpeed, weather.units),
         gustForceNow = weather.windGust?.let { windForce(it, weather.units) },
         sunsetEpochSeconds = today.sunsetEpoch,
-        rainStart = nextRain(forecast.firstOrNull()?.quarterHours.orEmpty(), nowEpochSeconds) as? NextRain.Starting,
+        rainStart = rainStart,
+        // When that rain stops again, for "Good again …" after it.
+        rainEnd = rainStart?.let { (nextRain(quarters, it.epochSeconds) as? NextRain.Stopping)?.epochSeconds },
         darkNow = today.isDarkAt(nowEpochSeconds),
         hasDog = hasDog,
     )
+}
+
+/**
+ * The hour under way ([slots] from it on), when its forecast has hurricane force wind: that counts
+ * as now on the walk card and in the briefing, since the reading can lag a storm's arrival.
+ */
+internal fun hurricaneUnderWay(
+    slots: List<HourlySlot>,
+    nowEpochSeconds: Long,
+): HourlySlot? = slots.firstOrNull()?.takeIf { (it.epochSeconds ?: Long.MAX_VALUE) <= nowEpochSeconds && isHurricaneForce(it) }
+
+/**
+ * The reading with the hour under way's hurricane force wind ([hurricaneUnderWay]) when the reading
+ * has less: the walk card and the briefing count that wind as now, so the Wind tile and the hero
+ * show it too, rather than a breeze beside "Stay inside, away from the windows.". Its direction
+ * comes with it; gusts stay the reading's.
+ */
+fun CurrentWeather.withHurricaneNow(
+    forecast: List<DayForecast>,
+    nowEpochSeconds: Long,
+): CurrentWeather {
+    val slot = hurricaneUnderWay(forecast.flatMap { it.hourlySlots }.fromCurrentSlot(nowEpochSeconds), nowEpochSeconds) ?: return this
+    if (windForce(windSpeed, units) >= WindForce.HURRICANE) return this
+    val speed = when {
+        slot.units == units -> slot.windSpeed
+        units == WeatherUnits.IMPERIAL -> slot.windSpeed / METERS_PER_SECOND_PER_MPH
+        else -> slot.windSpeed * METERS_PER_SECOND_PER_MPH
+    }
+    return copy(windSpeed = speed, windDeg = slot.windDeg)
 }
 
 /**
@@ -362,28 +415,46 @@ internal fun walkRating(
 }
 
 /**
- * For a walk now: when the good spell ends and why, if that's within a few hours. Rain or snow the
- * 15-minute forecast has starting before then ([rainStart]) ends it at that time ("Good until
- * 2:30 PM, then rain"), as the next-rain line says. Otherwise air that's not quite bad, or sunset
- * coming up.
+ * The spell of walkable hours once rain the 15-minute forecast has stopping at [stop] is over: from
+ * the stop itself when its hour is walkable ("2:45 PM"), otherwise from the next walkable hour, to
+ * the first hour after that isn't. Null when no walkable hour is left in the look-ahead.
+ */
+private fun windowAfterRain(
+    slots: List<HourlySlot>,
+    upcoming: List<HourlySlot>,
+    stop: Long,
+    nowEpochSeconds: Long,
+    utcOffsetSeconds: Int,
+    t: PetWeatherThresholds,
+): WalkWindow? {
+    val start = slots.indices.firstOrNull { i ->
+        slots[i].epochSeconds?.let { it + SECONDS_PER_HOUR > stop } == true && slots[i].isWalkable(t)
+    } ?: return null
+    val slot = slots[start]
+    val from = maxOf(slot.epochSeconds ?: stop, stop)
+    return WalkWindow(
+        startLabel = if (from == stop) formatClockTime(stop, utcOffsetSeconds) else slot.timeLabel,
+        endLabel = upcoming.indices
+            .drop(start + 1)
+            .firstOrNull { !upcoming[it].isWalkable(t) }
+            ?.let { upcoming[it].timeLabel },
+        isTomorrow = isNextDay(from, nowEpochSeconds, utcOffsetSeconds),
+    )
+}
+
+/**
+ * For a walk now: when the good spell ends and why, if that's within a few hours. Otherwise air
+ * that's not quite bad, or sunset coming up. (Rain the 15-minute forecast has starting sooner is
+ * [walkAdviceFor]'s, as it also decides when it's good again.)
  */
 private fun walkOutlook(
     slots: List<HourlySlot>,
     check: WalkCheck,
     sunsetEpochSeconds: Long?,
     nowEpochSeconds: Long,
-    utcOffsetSeconds: Int,
-    rainStart: NextRain.Starting?,
     t: PetWeatherThresholds,
 ): WalkOutlook? {
     val end = slots.drop(1).firstOrNull { !it.isWalkable(t) }
-    rainStart
-        ?.takeIf { start -> start.epochSeconds > nowEpochSeconds && start.epochSeconds < (end?.epochSeconds ?: Long.MAX_VALUE) }
-        ?.takeIf { it.epochSeconds <= nowEpochSeconds + OUTLOOK_SECONDS }
-        ?.let { start ->
-            val change = if (start.snow) WalkChange.SNOW else WalkChange.RAIN
-            return WalkOutlook.Until(formatEpochTime(start.epochSeconds, utcOffsetSeconds), change)
-        }
     val change = end
         ?.takeIf { (it.epochSeconds ?: Long.MAX_VALUE) <= nowEpochSeconds + OUTLOOK_SECONDS }
         ?.let { walkChange(walkCheckFor(it, t)) }

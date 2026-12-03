@@ -18,6 +18,7 @@ import com.fangjet.weather.domain.isPrecipitating
 import com.fangjet.weather.domain.petMoodAt
 import com.fangjet.weather.domain.walkAdviceForReading
 import com.fangjet.weather.domain.walkCardShown
+import com.fangjet.weather.domain.withHurricaneNow
 import com.fangjet.weather.util.HourlyStripItem
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.RainOutlook
@@ -248,8 +249,9 @@ private fun weatherScreenState(
     val days = (forecast as? LoadingState.Success)?.data
     val forecastDays = days.orEmpty()
     // Rain the 15-minute forecast has falling now shows on the hero (mood, icon and words) and in
-    // the walk rules, so nothing beside "Rain for the next 2 hours" says it's dry.
-    val weather = reading.withRainNow(forecastDays, nowEpochSeconds)
+    // the walk rules, so nothing beside "Rain for the next 2 hours" says it's dry; and the hour under
+    // way's hurricane force wind, which the walk card counts as now, shows on the Wind tile.
+    val weather = reading.withRainNow(forecastDays, nowEpochSeconds).withHurricaneNow(forecastDays, nowEpochSeconds)
     val offset = weather.offsetSeconds
     val weatherToday = weather.withSunTimesToday(nowEpochSeconds)
     val iconCodeNow = weather.iconCodeAt(nowEpochSeconds)
