@@ -14,9 +14,11 @@ import com.fangjet.weather.domain.PetWeatherThresholds
 import com.fangjet.weather.domain.QuarterHour
 import com.fangjet.weather.domain.SavedLocation
 import com.fangjet.weather.domain.WalkAdvice
+import com.fangjet.weather.domain.WalkChange
 import com.fangjet.weather.domain.WalkCheck
 import com.fangjet.weather.domain.WalkFactor
 import com.fangjet.weather.domain.WalkLevel
+import com.fangjet.weather.domain.WalkOutlook
 import com.fangjet.weather.domain.WalkRating
 import com.fangjet.weather.domain.WalkReason
 import com.fangjet.weather.domain.WalkWarning
@@ -402,10 +404,11 @@ class NotificationWorkerLogicTest {
 
     @Test
     fun `the briefing warns about hurricane force wind now or later today, and storms later`() {
-        // Now is the reading's wind, as on the walk card; the hour under way's forecast doesn't count.
+        // Now is the reading's wind or the hour under way's forecast, as on the walk card.
         assertEquals(BriefingWarning.HurricaneNow, warning(day(), weather().copy(windSpeed = 80.0)))
-        assertNull(warning(day(hurricane(8))))
-        assertEquals(BriefingWarning.HurricaneFrom("9 AM"), warning(day(hurricane(8), hurricane(9))))
+        assertEquals(BriefingWarning.HurricaneNow, warning(day(hurricane(8))))
+        assertEquals(BriefingWarning.HurricaneNow, warning(day(hurricane(8), hurricane(9))))
+        assertEquals(BriefingWarning.HurricaneFrom("9 AM"), warning(day(hurricane(9))))
         assertEquals(BriefingWarning.HurricaneFrom("2 PM"), warning(day(hurricane(14))))
         assertEquals(BriefingWarning.StormsFrom("4 PM"), warning(day(storms(16))))
         // Hurricane force wins over storms, even earlier ones.
@@ -841,6 +844,29 @@ class NotificationWorkerLogicTest {
             NOW,
         )!!
         assertEquals(WalkRating.GREAT, coming.rating)
+        // Good until the rain, by the 15-minute forecast, not until the next hour that isn't walkable.
+        assertEquals(WalkOutlook.Until("9:15 AM", WalkChange.RAIN), coming.outlook)
+    }
+
+    @Test
+    fun `hurricane force wind in the hour under way's forecast is danger now on the walk card`() {
+        val advice = walkAdviceForReading(
+            weather(),
+            listOf(forecast(slots = listOf(slot(8, rain = 0).copy(windSpeed = 80.0)) + (9..12).map { slot(it, rain = 0) })),
+            PetWeatherThresholds.DEFAULT,
+            NOW,
+        )!!
+        assertEquals(WalkRating.DANGER, advice.rating)
+        // The briefing says the same: "Hurricane force winds. Stay inside, away from the windows."
+        assertEquals(
+            BriefingWarning.HurricaneNow,
+            briefingWarning(
+                weather(),
+                listOf(forecast(slots = listOf(slot(8, rain = 0).copy(windSpeed = 80.0)))),
+                NOW,
+                PetWeatherThresholds.DEFAULT,
+            ),
+        )
     }
 
     @Test
@@ -866,9 +892,21 @@ class NotificationWorkerLogicTest {
             alerts.check(london, weather(), rainAt915)
             // Too hot for paws now (feels like 100°F): no "walk now".
             alerts.check(london, weather(temperature = 102.0), rainAt915)
+            // The walk card switched off for everyone in Remote Config: no "walk now" either.
+            RainAlertLogic(
+                isEnabled = { true },
+                hasDog = { true },
+                lastAlertStart = { null },
+                setLastAlertStart = {},
+                postNotification = { posted += it },
+                strings = StringsXml,
+                isWalkCardRemotelyEnabled = { false },
+                nowEpochSeconds = { NOW },
+            ).check(london, weather(), rainAt915)
 
             assertEquals("Rain on the way in London. Walk now or wait it out.", posted[0].body)
             assertEquals("Rain on the way in London. Misty's staying in.", posted[1].body)
+            assertEquals("Rain on the way in London. Misty's staying in.", posted[2].body)
         }
 
     @Test

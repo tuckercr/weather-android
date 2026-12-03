@@ -289,11 +289,9 @@ internal sealed interface BriefingWarning {
 }
 
 /**
- * Hurricane force wind now (the reading's own wind or gusts, as the walk card judges now), else
- * hurricane force wind later today, else likely storms later today. The hour under way's forecast
- * isn't counted: the walk card goes by the reading for now, so the briefing never says "stay inside"
- * while the card rates now great. Storms in it aren't mentioned either: the title already gives
- * the weather.
+ * Hurricane force wind now (the reading's own wind or gusts, or the hour under way's forecast, as
+ * the walk card judges now), else hurricane force wind later today, else likely storms later today.
+ * Storms in the hour under way aren't mentioned: the title already gives the weather.
  */
 internal fun briefingWarning(
     weather: CurrentWeather,
@@ -301,11 +299,11 @@ internal fun briefingWarning(
     nowEpochSeconds: Long,
     thresholds: PetWeatherThresholds,
 ): BriefingWarning? {
-    val later = restOfDay(forecast, weather.offsetSeconds, nowEpochSeconds)
-        .filter { (it.epochSeconds ?: Long.MAX_VALUE) > nowEpochSeconds }
+    val (underWay, later) = restOfDay(forecast, weather.offsetSeconds, nowEpochSeconds)
+        .partition { (it.epochSeconds ?: Long.MAX_VALUE) <= nowEpochSeconds }
     val readingHurricane = windForce(weather.windSpeed, weather.units) >= WindForce.HURRICANE ||
         weather.windGust?.let { windForce(it, weather.units) >= WindForce.HURRICANE } == true
-    if (readingHurricane) return BriefingWarning.HurricaneNow
+    if (readingHurricane || underWay.any(::isHurricaneForce)) return BriefingWarning.HurricaneNow
     later.firstOrNull(::isHurricaneForce)?.let { return BriefingWarning.HurricaneFrom(it.timeLabel) }
     later.firstOrNull { hasLikelyStorms(it, thresholds) }?.let { return BriefingWarning.StormsFrom(it.timeLabel) }
     return null
@@ -503,6 +501,9 @@ internal class RainAlertLogic(
     private val strings: Strings,
     // Remote Config walk thresholds: whether to say "Walk now" goes by the walk card's rules.
     private val petWeatherThresholds: () -> PetWeatherThresholds = { PetWeatherThresholds.DEFAULT },
+    // Remote Config walk_card_enabled: with the walk card hidden for everyone, the alert doesn't
+    // suggest a walk either, as the briefing doesn't.
+    private val isWalkCardRemotelyEnabled: () -> Boolean = { true },
     private val nowEpochSeconds: () -> Long = { Instant.now().epochSecond },
 ) {
     suspend fun check(
@@ -514,6 +515,7 @@ internal class RainAlertLogic(
         val now = nowEpochSeconds()
         val rain = rainAlertFor(forecast, now, weather.offsetSeconds, lastAlertStart()) ?: return
         val walkNow = hasDog() &&
+            runCatching { isWalkCardRemotelyEnabled() }.getOrDefault(true) &&
             walkFitsBeforeRain(
                 walkAdviceForReading(
                     weather,

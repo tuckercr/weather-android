@@ -35,6 +35,7 @@ class WeatherUpdateWorker @AssistedInject constructor(
         postNotification = context::postWeatherNotification,
         strings = context.resources.asStrings(),
         petWeatherThresholds = remoteConfigRepository::petWeatherThresholds,
+        isWalkCardRemotelyEnabled = remoteConfigRepository::walkCardEnabled,
     )
 
     private val logic = UpdateWorkerLogic(

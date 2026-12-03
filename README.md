@@ -73,7 +73,8 @@ WorkManager, and CI on GitHub Actions.
   has the last word on rain now, as the next-rain line does: rain falling in it counts as raining
   now even when the reading lags the shower ("Rain for the next 2 hours"), and the hero shows it too
   (its mood, caption, icon and words: "light rain"); dry in it leaves the hour under way's rain
-  chance out, so "Rain starting around 3:15 PM" doesn't rule out a walk before it. A storm hour
+  chance out, so "Rain starting around 3:15 PM" doesn't rule out a walk before it, and a walk now
+  is good until then ("Good until 3:15 PM, then rain."). A storm hour
   keeps its chance, and the reading's own rain always counts. The best time is shown as its spell of good hours, up to the
   first hour that isn't good ("11 AM to 1 PM", "5 to 8 PM"; "Around 8 AM" when the forecast ends
   first). The card is about today's walks: only at night, with no good hours left today, does it
@@ -87,8 +88,9 @@ WorkManager, and CI on GitHub Actions.
   gives the reason when it's more than a wait: the pavement now ("Paw check: about 55° now. Too hot
   for paws."), heat or cold, the air by its pollutant ("Smoky air. Potty breaks only.", "High
   ozone", "Dusty air"), a gale ("Gale force winds. Potty breaks only.") or thunderstorms. At
-  hurricane force the card becomes a "Danger" warning ("Hurricane force winds. Stay inside, away
-  from the windows."), shown even without a dog. Hurricane force wind forecast in the next 6 hours,
+  hurricane force (in the reading, or in the hour under way's forecast, since the reading can lag a
+  storm) the card becomes a "Danger" warning ("Hurricane force winds. Stay inside, away from the
+  windows."), shown even without a dog. Hurricane force wind forecast in the next 6 hours,
   or later in the city's day (as the morning briefing warns of it), is a warning about later, not the verdict on now: the card says "Hurricane force winds from 6 PM /
   Get everyone inside before then." with the same Danger look and for everyone, while the rating,
   the hero and the caption for now stay on the hour under way. Likely thunderstorms (60% or more)
@@ -237,7 +239,8 @@ WorkManager, and CI on GitHub Actions.
     70°, low 45°, 60% chance of rain. Sunny's picked 1 PM for a walk." The walk sentence only comes
     with a dog at home, and not while `walk_card_enabled` hides the walk card; the rain chance from 40%. Up to the end of the day,
     hurricane force wind replaces the walk sentence, and is said without a dog too: "Hurricane force
-    winds. Stay inside, away from the windows." now (in the current reading, as on the walk card), or
+    winds. Stay inside, away from the windows." now (in the current reading or the hour under way's
+    forecast, as on the walk card), or
     "Hurricane force winds from 2 PM. Get everyone inside before then." later. Otherwise likely
     storms in a later hour add "Storms from 4 PM." before the walk sentence, for everyone.
   - *Walk time* (only with a dog): the morning run plans a nudge for the day's best walk time, which
@@ -252,8 +255,8 @@ WorkManager, and CI on GitHub Actions.
   - *Rain alerts* (off): the background refresh alerts up to an hour before rain or snow starts,
     from the 15-minute forecast, between 7 AM and 9 PM city time, once per shower. With a dog it
     says "Walk now or wait it out." only when nothing but the rain rules a walk out by the walk
-    card's rules (not in the dark, heat, hot pavement, bad air, wind or storms), and otherwise "Misty's
-    staying in.", as without a dog. Switched off for
+    card's rules (not in the dark, heat, hot pavement, bad air, wind or storms) and the walk card is
+    on (`walk_card_enabled`), and otherwise "Misty's staying in.", as without a dog. Switched off for
     everyone in the first release (`rain_notifications_enabled`), since an alert depends on a
     refresh landing in the hour before the rain.
   `daily_weather_notifications_enabled` switches the briefing off remotely.
