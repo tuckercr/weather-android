@@ -405,7 +405,8 @@ settings and permissions; and the domain rules are out of the UI layer. Still to
       messaging rules: (1) after "Good until 2:30 PM, then rain", "Good again" starts when the
       15-minute forecast has the rain stopping ("Good again 2:45 to 5 PM"), through the walkable
       hours after (Android `windowAfterRain`); when it doesn't stop within those 2 hours, the hourly
-      forecast's next walkable hour after them ("Good again 7 to 9 PM"), decided 12-03;
+      forecast's next walkable hour after them ("Good again 7 to 9 PM"), decided 12-03; a window
+      under an hour after the rain is skipped for the next spell, decided 12-03;
       (2) times from the 15-minute forecast read "3 PM" on the hour, as the hourly labels do, on
       the walk card, the next-rain line, the rain outlook's headline and the rain alert
       (`formatClockTime`); (3) the hour under way's hurricane force wind, which the walk card and

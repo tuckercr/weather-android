@@ -426,10 +426,15 @@ internal fun walkRating(
     }
 }
 
+/** The shortest "Good again" worth offering: a shorter gap between showers is skipped. */
+private const val MIN_WINDOW_SECONDS = SECONDS_PER_HOUR
+
 /**
  * The spell of walkable hours once rain the 15-minute forecast has stopping at [stop] is over: from
  * the stop itself when its hour is walkable ("2:45 PM"), otherwise from the next walkable hour, to
- * the first hour after that isn't. Null when no walkable hour is left in the look-ahead.
+ * the first hour after that isn't. A spell under [MIN_WINDOW_SECONDS] (a dry 15 minutes from 2:45
+ * before a wet 3 PM) is skipped for the next walkable hour's spell, so it's "Good again 4 to 6 PM",
+ * not "2:45 to 3 PM". Null when no walkable hour is left in the look-ahead.
  */
 private fun windowAfterRain(
     slots: List<HourlySlot>,
@@ -439,17 +444,23 @@ private fun windowAfterRain(
     utcOffsetSeconds: Int,
     t: PetWeatherThresholds,
 ): WalkWindow? {
-    val start = slots.indices.firstOrNull { i ->
+    var start = slots.indices.firstOrNull { i ->
         slots[i].epochSeconds?.let { it + SECONDS_PER_HOUR > stop } == true && slots[i].isWalkable(t)
     } ?: return null
-    val slot = slots[start]
-    val from = maxOf(slot.epochSeconds ?: stop, stop)
+    var from = maxOf(slots[start].epochSeconds ?: stop, stop)
+
+    fun endOf(start: Int) = upcoming.indices.drop(start + 1).firstOrNull { !upcoming[it].isWalkable(t) }
+    var end = endOf(start)
+    val endEpoch = end?.let { upcoming[it].epochSeconds }
+    if (endEpoch != null && endEpoch - from < MIN_WINDOW_SECONDS) {
+        // Too short: the next walkable hour after it, which runs an hour or more.
+        start = slots.indices.drop((end ?: return null) + 1).firstOrNull { slots[it].isWalkable(t) } ?: return null
+        from = slots[start].epochSeconds ?: return null
+        end = endOf(start)
+    }
     return WalkWindow(
-        startLabel = if (from == stop) formatClockTime(stop, utcOffsetSeconds) else slot.timeLabel,
-        endLabel = upcoming.indices
-            .drop(start + 1)
-            .firstOrNull { !upcoming[it].isWalkable(t) }
-            ?.let { upcoming[it].timeLabel },
+        startLabel = if (from == stop) formatClockTime(stop, utcOffsetSeconds) else slots[start].timeLabel,
+        endLabel = end?.let { upcoming[it].timeLabel },
         isTomorrow = isNextDay(from, nowEpochSeconds, utcOffsetSeconds),
     )
 }

@@ -869,6 +869,9 @@ class NotificationWorkerLogicTest {
         val shower = advice { it in 3..4 }
         assertEquals(WalkOutlook.Until("9:15 AM", WalkChange.RAIN), shower.outlook)
         assertEquals(WalkWindow(startLabel = "9:45 AM", endLabel = "11 AM", isTomorrow = false), shower.nextWindow)
+        // A longer one to 10:30 leaves only half an hour before the wet 11 AM: too short to offer, so
+        // it's the next walkable hour's spell instead.
+        assertEquals(WalkWindow(startLabel = "12 PM", endLabel = null, isTomorrow = false), advice { it in 3..7 }.nextWindow)
         // Rain from 9 o'clock reads "9 AM", as the hours do. With no end to it in the 15-minute
         // forecast (to 11 AM), "Good again" is the hourly forecast's next walkable hour after that:
         // not 10 AM, which the 15-minute forecast has wet, and not the wet 11 AM.
