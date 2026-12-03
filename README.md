@@ -74,7 +74,9 @@ WorkManager, and CI on GitHub Actions.
   now even when the reading lags the shower ("Rain for the next 2 hours"), and the hero shows it too
   (its mood, caption, icon and words: "light rain"); dry in it leaves the hour under way's rain
   chance out, so "Rain starting around 3:15 PM" doesn't rule out a walk before it, and a walk now
-  is good until then ("Good until 3:15 PM, then rain."). A storm hour
+  is good until then ("Good until 3:15 PM, then rain."), and good again from when the 15-minute
+  forecast has it stopping, through the walkable hours after ("Good again 3:45 to 6 PM."; nothing
+  when it doesn't stop within its 2 hours). Times on the hour read "3 PM", as the hours do. A storm hour
   keeps its chance, and the reading's own rain always counts. The best time is shown as its spell of good hours, up to the
   first hour that isn't good ("11 AM to 1 PM", "5 to 8 PM"; "Around 8 AM" when the forecast ends
   first). The card is about today's walks: only at night, with no good hours left today, does it
@@ -90,7 +92,8 @@ WorkManager, and CI on GitHub Actions.
   ozone", "Dusty air"), a gale ("Gale force winds. Potty breaks only.") or thunderstorms. At
   hurricane force (in the reading, or in the hour under way's forecast, since the reading can lag a
   storm) the card becomes a "Danger" warning ("Hurricane force winds. Stay inside, away from the
-  windows."), shown even without a dog. Hurricane force wind forecast in the next 6 hours,
+  windows."), shown even without a dog. The Wind tile then shows the forecast's wind and direction
+  too, rather than a breeze from the reading beside it. Hurricane force wind forecast in the next 6 hours,
   or later in the city's day (as the morning briefing warns of it), is a warning about later, not the verdict on now: the card says "Hurricane force winds from 6 PM /
   Get everyone inside before then." with the same Danger look and for everyone, while the rating,
   the hero and the caption for now stay on the hour under way. Likely thunderstorms (60% or more)
