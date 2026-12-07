@@ -29,14 +29,16 @@ class AnalyticsRepository @Inject constructor(
 
     /**fun logCityAdded() = log(EVENT_CITY_ADDED)*/
 
-    fun logCityAdded(source: String, provider: String) =
-        log(
-            event = EVENT_CITY_ADDED,
-            params = mapOf(
-                PARAM_SOURCE to source,
-                PARAM_PROVIDER to provider
-            )
-        )
+    fun logCityAdded(
+        source: String,
+        provider: String,
+    ) = log(
+        event = EVENT_CITY_ADDED,
+        params = mapOf(
+            PARAM_SOURCE to source,
+            PARAM_PROVIDER to provider,
+        ),
+    )
 
     fun logSettingsOpened() = log(EVENT_SETTINGS_OPENED)
 
@@ -61,6 +63,7 @@ class AnalyticsRepository @Inject constructor(
         const val PARAM_ERROR_KEY = "error_key"
     }
 }
+
 const val PARAM_ERROR_KEY = "error_key"
 
 // 🌟 Add these two lines here:
