@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import retrofit2.Response
 
 class GeocodingRepositoryTest {
 
@@ -125,5 +126,12 @@ class GeocodingRepositoryTest {
             throwable?.let { throw it }
             return response
         }
+
+        override suspend fun searchGeocodingMeteo(
+            name: String,
+            count: Int,
+            language: String,
+            format: String,
+        ): Response<OpenMeteoGeocodingResponse> = Response.success(OpenMeteoGeocodingResponse(emptyList()))
     }
 }
