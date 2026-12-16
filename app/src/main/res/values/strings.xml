@@ -55,9 +55,9 @@
 
     <!-- Multi-location -->
     <string name="cd_precip_chance">Chance of precipitation</string>
-    <string name="action_add_location">Add location</string>
+    <string name="action_add_city">Add location</string>
     <string name="cd_delete_location">Delete %1$s</string>
-    <string name="cd_notification_location">Notifications</string>
+    <string name="cd_notification_city">Notifications</string>
     <string name="locations_notification_footnote">Notifications are for My Location, otherwise the top location.</string>
     <string name="a11y_move_up">Move up</string>
     <string name="a11y_move_down">Move down</string>
@@ -67,7 +67,7 @@
 
     <!-- Add location: a full screen, opened from Manage Locations and the empty weather screen. -->
     <string name="add_location_title">Add location</string>
-    <string name="add_location_search_hint">Search for a location </string>
+    <string name="add_location_search_hint">Search for a location</string>
     <string name="cd_close">Close</string>
     <string name="cd_clear_search">Clear search</string>
     <!-- On a result that's already one of the saved locations. -->
@@ -120,7 +120,7 @@
          error_pull_to_retry, as pulling to refresh is the only way to retry there. -->
     <string name="error_offline">Misty knocked the Wi-Fi off the shelf.</string>
     <string name="error_pull_to_retry">Pull to try again.</string>
-    <string name="error_location_not_found">We couldn\'t find that Location . Try a different search.</string>
+    <string name="error_city_not_found">We couldn\'t find that location. Try a different search.</string>
     <string name="error_bad_api_key">Invalid API key. Rebuild the app with a valid OWM_API_KEY.</string>
     <string name="error_rate_limited">Too many requests. Please wait a moment and try again.</string>
     <string name="error_server">The weather service is napping. Try again in a few minutes.</string>
@@ -306,7 +306,7 @@
         <item>Brrr. Short walks and warm blankets.</item>
         <item>Coat weather for small dogs today.</item>
     </string-array>
-    <!-- Night is split by the location local hour, so a 3 AM caption doesn't suggest an evening stroll. -->
+    <!-- Night is split by the location's local hour, so a 3 AM caption doesn't suggest an evening stroll. -->
     <string-array name="pet_caption_night_evening">
         <item>@string/caption_evening_last_stroll</item>
         <item>@string/caption_evening_lap</item>
@@ -663,7 +663,4 @@
     <string name="wind_storm">Storm</string>
     <string name="wind_violent_storm">Violent storm</string>
     <string name="wind_hurricane">Hurricane force</string>
-    <string name="error_city_not_found">Location not found</string>
-    <string name="cd_notification_city">Notification city</string>
-    <string name="action_add_city">Add city</string>
 </resources>
