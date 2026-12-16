@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private fun logNotificationOpened(intent: Intent) {
         val kind = notificationKindForOpenedKey(intent.getStringExtra(EXTRA_NOTIFICATION_KIND)) ?: return
         intent.removeExtra(EXTRA_NOTIFICATION_KIND)
+        analyticsRepository.logNotificationOpened(kind)
         reviewPrompt.notificationOpened()
     }
 

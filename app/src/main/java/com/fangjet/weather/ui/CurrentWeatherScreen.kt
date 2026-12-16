@@ -464,9 +464,9 @@ private fun EmptyLocationsState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Button(onClick = onAddCityClick) {
-            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier)
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(8.dp))
-            Text(text = "Add City")
+            Text(stringResource(R.string.action_add_city))
         }
     }
 }
