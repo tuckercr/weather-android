@@ -264,7 +264,7 @@ private fun weatherScreenState(
     val hourNow = upcomingSlots.firstOrNull()
     val upcomingDays = if (today != null) forecastDays.drop(1) else forecastDays
     // A danger warning shows for everyone, dog or not.
-    val showsWalkCard = walkAdvice?.let { walkCardShown(it, config.walkCardEnabled && hasDog) } ?: false
+    val showsWalkCard = walkAdvice?.let { walkCardShown(it, hasDog = hasDog, walkCardEnabled = config.walkCardEnabled) } ?: false
     val tiles = TodayTileInputs(
         // Paw check goes with the walk card: Settings' Dog walking switch hides both.
         pavementNow = hourNow?.pavementTemperature?.takeIf { hasDog },

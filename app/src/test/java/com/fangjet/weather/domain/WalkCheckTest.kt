@@ -233,7 +233,7 @@ class WalkCheckTest {
         assertEquals(WalkText(R.string.walk_danger_hurricane_from, listOf("6 PM")), content.headline)
         assertEquals(WalkText(R.string.walk_danger_get_inside), content.caption)
         assertTrue(content.isDanger)
-        assertTrue(walkCardShown(aheadAdvice(slot("6 PM", wind = 35.0), hasDog = false), walkCardEnabled = false))
+        assertTrue(walkCardShown(aheadAdvice(slot("6 PM", wind = 35.0), hasDog = false), hasDog = false, walkCardEnabled = false))
         // Hurricane force now is as before.
         val now = walkCardContent(aheadAdvice(slot("6 PM"), now = slot(wind = 35.0)))
         assertEquals(WalkText(R.string.walk_danger_hurricane), now.headline)
@@ -260,7 +260,7 @@ class WalkCheckTest {
             nowEpochSeconds = start,
         )!!
         assertEquals(WalkText(R.string.walk_caption_and_more, listOf(WalkText(R.string.walk_too_hot), stormsFrom)), walkCaption(hot))
-        assertFalse(walkCardShown(hot, walkCardEnabled = false))
+        assertFalse(walkCardShown(hot, hasDog = true, walkCardEnabled = false))
     }
 
     @Test
