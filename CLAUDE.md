@@ -47,13 +47,21 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Architecture
 
+- **Shared rules (Kotlin Multiplatform).** The walk, Paw Check, mood, seasonal theme, review
+  prompt and weather rules, and the weather models (`CurrentWeather`, `HourlySlot`, `DayForecast`,
+  `AirQuality`), live in tuckercr/sunny-misty-shared (`~/StudioProjects/sunny-misty-shared`), which
+  the iOS app uses too. Same packages as before (`com.fangjet.weather.domain`, `.util`). Change a
+  rule there, with its test, not here: it changes both apps. Gradle builds it from that checkout
+  through a composite build when it's there, otherwise it reads the published library from GitHub
+  Packages (`com.fangjet.sunnymisty:rules`, needs a token: `gpr.user`/`gpr.key`). The rules return
+  enums and values; this app words them (`TimeLabel.text()`, `RainAmount.formatted()`).
 - **Modules.** `:weather-api` holds the API DTOs and parsing and the weather, geocoding and radar
   repositories, including `ForecastAggregator` and `OpenMeteoForecastSource`. It stays free of
   Firebase: `ForecastSourcePolicy` carries the `open_meteo_enabled` switch in from the app. `:app`
   has everything else.
 - **`:app` layout.** `data/` (`PreferencesRepository` on DataStore: cities, settings and the
-  per-city cache; `RemoteConfigRepository`), `domain/` (rules with no UI: `PetMood`, `WalkAdvisor`,
-  `WalkCheck`, `PetWeatherThresholds`, `SeasonalTheme`),
+  per-city cache; `RemoteConfigRepository`), `domain/` (what's left of the rules here: saved locations,
+  unit override and the like; the rules themselves are in the shared module),
   `model/` (the ViewModels, exposing `StateFlow`; `WeatherForecastViewModel` holds the screen's
   clock, moved on by `tick()`, and builds the `WeatherScreen` the weather screen draws;
   it also runs the screen's refresh and My Location steps, over `data/CityRepository` and

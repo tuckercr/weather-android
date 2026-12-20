@@ -287,6 +287,10 @@ On tablets and in landscape, the pets sit beside today's details and the week sp
 
 ## Getting started
 
+0. The shared rules come from GitHub Packages, which needs a GitHub token with `read:packages`:
+   add `gpr.user` (your GitHub username) and `gpr.key` (the token) to `~/.gradle/gradle.properties`.
+   Or check out [sunny-misty-shared](https://github.com/tuckercr/sunny-misty-shared) next to this
+   repo, and Gradle builds it from there.
 1. Create a free API key at [openweathermap.org](https://openweathermap.org/api).
 2. Add it to `local.properties` (never committed to source control):
    ```
@@ -352,8 +356,15 @@ emulator with a clean status bar:
 
 ## Architecture & tech stack
 
+The weather and walk rules (walk times, Paw Check, pet moods, seasonal themes, stale readings, the
+rain outlook, today's tiles, the review prompt) and the weather models are shared with the iOS app
+through Kotlin Multiplatform, in
+[tuckercr/sunny-misty-shared](https://github.com/tuckercr/sunny-misty-shared). This app keeps the UI,
+the wording, networking, storage and background work.
+
 | Layer | Choice | Notes |
 |---|---|---|
+| Shared rules | Kotlin Multiplatform ([sunny-misty-shared](https://github.com/tuckercr/sunny-misty-shared)) | The JVM library from GitHub Packages, or the checkout next to this one (composite build) |
 | UI | Jetpack Compose + Material 3 | Single-Activity, screen-level composables, light/dark |
 | State | `StateFlow` + `collectAsStateWithLifecycle` | Unidirectional data flow |
 | DI | Hilt | Repositories and ViewModels are injected |
@@ -682,7 +693,9 @@ Crashlytics). To build against it, or your own:
 ## Unit tests
 
 JVM unit tests (JUnit 4, MockK, and `kotlinx-coroutines-test`) live in `weather-api/src/test` and
-`app/src/test`; `./gradlew test` runs both.
+`app/src/test`; `./gradlew test` runs both. The rules' own tests (walk advice, walk checks, moods,
+themes, thresholds, stale readings, next rain, the rain outlook and today's tiles) are in the shared
+module, where they run on the JVM and iOS; the tests here cover how this app words and shows them.
 
 | Module | Test class | What it covers |
 |---|---|---|
