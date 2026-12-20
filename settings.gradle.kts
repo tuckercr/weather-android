@@ -19,6 +19,17 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // The shared rules (com.fangjet.sunnymisty:rules). GitHub Packages needs a token that can
+        // read packages even for a public repo: gpr.user and gpr.key in ~/.gradle/gradle.properties,
+        // or GITHUB_ACTOR and GITHUB_TOKEN in CI.
+        maven {
+            url = uri("https://maven.pkg.github.com/tuckercr/sunny-misty-shared")
+            content { includeGroup("com.fangjet.sunnymisty") }
+            credentials {
+                username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
+                password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
     }
 }
 
