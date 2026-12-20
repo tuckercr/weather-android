@@ -61,7 +61,7 @@ WorkManager, and CI on GitHub Actions.
   conditions. The night caption shows from sunset on the theme's day: from midnight to sunrise the
   night colours show with the day's caption. A costume replaces only what it covers on its own pet
   (the witch hat Misty's head, the bandana Sunny's scarf), and the umbrella is drawn in front of the
-  hat. Themes are data (`res/raw/seasonal_themes.json`, replaceable from Remote Config
+  hat. Themes are data (the shared rules' `SeasonalThemes.BUILT_IN_JSON`, replaceable from Remote Config
   `seasonal_themes`): a decoration name this version can't draw is skipped, keeping the rest of the
   theme and the list.
 - **Best Walk Time** card: "Now is a great time", the next good hours ("11 AM to 1 PM"), or "Not a good
@@ -630,7 +630,7 @@ validated: a missing or bad value falls back to the default rather than crashing
 | `tile_feels_like_enabled`, `tile_wind_enabled`, `tile_humidity_enabled`, `tile_paw_check_enabled`, `tile_daylight_enabled`, `tile_sky_enabled` | boolean | `true` | One switch per Today tile (`tile_sky_enabled` is Misty's View, the sky and visibility tile); false hides that tile for everyone |
 | `tile_uv_enabled` | boolean | `false` | The UV index tile; while off, UV stays in the Daylight tile's header (it still gets its own tile when there's no Daylight tile) |
 | `seasonal_themes_enabled` | boolean | `true` | Seasonal themes (Halloween, Thanksgiving); false switches them all off |
-| `seasonal_themes` | string | the built-in list | The themes as a JSON list (format: `SeasonalTheme`), replacing the list built into the apps (`res/raw/seasonal_themes.json`) when valid; empty keeps it. A new theme for a fixed date, a date range or an nth weekday needs no app update |
+| `seasonal_themes` | string | the built-in list | The themes as a JSON list (format: `SeasonalTheme`), replacing the list built into the apps (the shared rules' `SeasonalThemes.BUILT_IN_JSON`) when valid; empty keeps it. A new theme for a fixed date, a date range or an nth weekday needs no app update |
 | `review_prompt_enabled` | boolean | `false` | The ratings prompt: true lets the app ask for Play's review sheet at a happy moment, by the rules in the other `review_prompt_` keys. Off for the first release |
 | `review_prompt_min_days_installed` | number | `7` | Calendar days since install before asking (never on the day of install); whole number, valid 1–365 |
 | `review_prompt_min_active_days` | number | `5` | Different days the weather screen was shown before asking; whole number, valid 1–100 |
@@ -767,7 +767,7 @@ missing. For the language to show in Android 13's per-app language settings, als
 `androidResources { generateLocaleConfig = true }` with an `app/src/main/res/resources.properties`
 naming the default (`unqualifiedResLocale=en-GB`). Some text isn't in strings.xml yet: weather
 descriptions ("light rain") come from the API layer (`weather-api`'s `WmoWeatherCodes.kt`, and
-OpenWeather in English), seasonal theme captions come from `seasonal_themes.json` or Remote Config,
+OpenWeather in English), seasonal theme captions come from the built-in themes or Remote Config,
 and times and dates use fixed 12-hour patterns ("3:15 PM", "Mon, Jan 1").
 
 ## Units

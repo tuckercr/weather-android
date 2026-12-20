@@ -20,55 +20,6 @@ class SunEventsTest {
     ) = dayStart + hour * 3600L + minute * 60L
 
     @Test
-    fun `a sunset sits between the hours it falls between`() {
-        val items = hourlyStrip(slots(17..20), listOf(SunEvent(sunrise = false, epochSeconds = at(18, 50))), at(17, 20))
-
-        assertEquals(listOf("17", "18", "sunset", "19", "20"), ids(items))
-    }
-
-    @Test
-    fun `one on the hour goes before that hour`() {
-        val items = hourlyStrip(slots(5..8), listOf(SunEvent(sunrise = true, epochSeconds = at(7))), at(5))
-
-        assertEquals(listOf("5", "6", "sunrise", "7", "8"), ids(items))
-    }
-
-    @Test
-    fun `ones already past or beyond the last hour are left out`() {
-        val events = listOf(
-            // Ten minutes ago, though its hour is still on the strip.
-            SunEvent(sunrise = false, epochSeconds = at(18, 10)),
-            // After the last hour starts, so not between two of them.
-            SunEvent(sunrise = true, epochSeconds = at(22, 30)),
-        )
-
-        assertEquals(listOf("18", "19", "20", "21", "22"), ids(hourlyStrip(slots(18..22), events, at(18, 20))))
-    }
-
-    @Test
-    fun `the evening's strip has tonight's sunset and tomorrow's sunrise`() {
-        val forecast = listOf(day(at(7, 2), at(16, 40)), day(at(24 + 7, 3), at(24 + 16, 41)))
-        val events = sunEvents(forecast, reading(at(7), at(16)))
-        val items = ids(hourlyStrip(slots(15..32), events, at(15, 30)))
-
-        assertEquals(listOf(at(7, 2), at(16, 40), at(31, 3), at(40, 41)), events.map { it.epochSeconds })
-        assertEquals(listOf("sunset", "sunrise"), items.filterNot { id -> id.all { it.isDigit() } })
-        assertEquals(listOf("16", "sunset", "17"), items.subList(1, 4))
-        assertEquals(listOf("31", "sunrise", "32"), items.subList(17, 20))
-    }
-
-    @Test
-    fun `without the forecast's sun times the reading's are used`() {
-        assertEquals(
-            listOf(SunEvent(sunrise = true, epochSeconds = at(7)), SunEvent(sunrise = false, epochSeconds = at(16))),
-            sunEvents(listOf(day(null, null)), reading(at(7), at(16))),
-        )
-        // A sunrise that isn't before the sunset isn't a day.
-        assertEquals(emptyList<SunEvent>(), sunEvents(emptyList(), reading(at(16), at(16))))
-        assertEquals(emptyList<SunEvent>(), sunEvents(emptyList(), reading(null, null)))
-    }
-
-    @Test
     fun `the time is short on the strip and in full for TalkBack`() {
         assertEquals("6:50", formatShortEpochTime(at(18, 50), 0))
         assertEquals("6:50 PM", formatEpochTime(at(18, 50), 0))

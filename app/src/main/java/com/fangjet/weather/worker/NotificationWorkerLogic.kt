@@ -375,10 +375,11 @@ private fun walkSentence(
     badAir: String?,
 ): String? {
     val shortOne = badAir?.let { strings.get(R.string.notif_briefing_bad_air_short, it) }
+    val best = walk?.bestTimeLabel
     val walkNow = when {
         walk == null -> return null
         walk.rating == WalkRating.GREAT -> strings.get(R.string.notif_briefing_walk_now)
-        walk.bestTimeLabel != null && !walk.bestTimeIsTomorrow -> strings.get(R.string.notif_briefing_walk_at, walk.bestTimeLabel)
+        best != null && !walk.bestTimeIsTomorrow -> strings.get(R.string.notif_briefing_walk_at, best)
         else -> return badAir?.let { strings.get(R.string.notif_briefing_bad_air_potty, it) }
             ?: strings.get(R.string.notif_briefing_no_walk)
     }

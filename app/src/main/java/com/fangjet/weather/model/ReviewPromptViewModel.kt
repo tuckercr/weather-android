@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.toKotlinTimeZone
 import java.time.ZoneId
 import javax.inject.Inject
 
@@ -162,7 +163,7 @@ class ReviewPromptViewModel internal constructor(
         if (!screen.visible) return
         pending = viewModelScope.launch {
             withContext(NonCancellable) {
-                preferences.updateReviewPromptHistory { ReviewPromptPolicy.recordingActiveDay(it, now(), zone()) }
+                preferences.updateReviewPromptHistory { ReviewPromptPolicy.recordingActiveDay(it, now(), zone().toKotlinTimeZone()) }
             }
             val moment = (if (forced) screen.moment ?: ReviewPromptMoment.PLEASANT_WEATHER else screen.moment) ?: return@launch
             if (!mayAsk(moment)) return@launch
@@ -190,7 +191,7 @@ class ReviewPromptViewModel internal constructor(
             nowMillis = now(),
             version = version,
             visit = visit,
-            zone = zone(),
+            zone = zone().toKotlinTimeZone(),
         )
     }
 

@@ -9,13 +9,14 @@ import androidx.core.text.util.LocalePreferences
 import androidx.core.text.util.LocalePreferences.TemperatureUnit
 import com.fangjet.weather.domain.UnitOverride
 import com.fangjet.weather.domain.WeatherUnits
+import com.fangjet.weather.domain.weatherUnitsFromLocale
 import java.util.Locale
 
 /**
  * Resolves [WeatherUnits] for OpenWeather (`metric` vs `imperial`).
  *
  * On API 34+ we usee [LocalePreferences.getTemperatureUnit]
- * Below API 34, we use [WeatherUnits.fromLocale] for a sensible default
+ * Below API 34, we use [weatherUnitsFromLocale] for a sensible default
  */
 fun Context.resolveWeatherUnits(): WeatherUnits {
     val locale: Locale =
@@ -43,7 +44,7 @@ internal fun resolveWeatherUnits(
     when (temperatureUnit) {
         TemperatureUnit.CELSIUS -> WeatherUnits.METRIC
         TemperatureUnit.FAHRENHEIT -> WeatherUnits.IMPERIAL
-        else -> WeatherUnits.fromLocale(locale)
+        else -> weatherUnitsFromLocale(locale)
     }
 
 /**

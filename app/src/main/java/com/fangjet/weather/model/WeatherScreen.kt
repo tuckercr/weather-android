@@ -28,15 +28,13 @@ import com.fangjet.weather.util.hourlyStrip
 import com.fangjet.weather.util.iconCodeAt
 import com.fangjet.weather.util.isDayOf
 import com.fangjet.weather.util.isTooOldToShowAsNow
+import com.fangjet.weather.util.localDateTime
 import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.rainOutlook
 import com.fangjet.weather.util.sunEvents
 import com.fangjet.weather.util.todayHighLow
 import com.fangjet.weather.util.withRainNow
 import com.fangjet.weather.util.withSunTimesToday
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import kotlin.math.roundToInt
 
 /** The Remote Config switches and settings the weather screen goes by. Same as iOS's `WeatherScreenConfig`. */
@@ -181,11 +179,6 @@ data class WeatherScreenState(
 ) {
     val night: Boolean get() = mood == PetMood.NIGHT
 }
-
-private fun localDateTime(
-    epochSeconds: Long,
-    offsetSeconds: Int,
-): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochSecond(epochSeconds), ZoneOffset.ofTotalSeconds(offsetSeconds))
 
 /**
  * Debug builds only: set by `adb shell am start ... --es heroSmoke haze` (or ash), to see the smoky

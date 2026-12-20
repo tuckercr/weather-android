@@ -1,6 +1,9 @@
 package com.fangjet.weather.util
 
-// Plain formatting shared by the screens and the notifications.
+import com.fangjet.weather.domain.TimeLabel
+
+// Plain formatting shared by the screens and the notifications. How values are rounded for
+// display (rain chance, calm wind, compass point) is in the shared rules' util/Displayed.kt.
 
 /**
  * A clock time as the hour labels read it: "3 PM" on the hour, otherwise "2:30 PM", so a time from
@@ -20,11 +23,12 @@ fun formatClockTime(
     )
 }
 
-/**
- * A chance of rain as shown: nothing under 10%, where it's noise (most dry hours forecast 1%), and
- * otherwise to the nearest 10%, like Apple and Google Weather, since the forecast isn't more precise.
- */
-fun displayedRainChance(percent: Int): Int? = if (percent < 10) null else (percent + 5) / 10 * 10
+/** A time the walk card names: an hour's own label, or a time from the 15-minute forecast written like one. */
+fun TimeLabel.text(): String =
+    when (this) {
+        is TimeLabel.Slot -> label
+        is TimeLabel.Clock -> formatClockTime(epochSeconds, utcOffsetSeconds)
+    }
 
 fun formatEpochTime(
     epochSeconds: Long,
@@ -39,12 +43,3 @@ fun formatEpochTime(
             .ofPattern("h:mm a"),
     )
 }
-
-/** A speed that would show as 0 (whole mph, or m/s to one decimal): written as a plain 0, with no direction. */
-fun isCalmWind(
-    speed: Double,
-    units: com.fangjet.weather.domain.WeatherUnits,
-): Boolean = speed < (if (units == com.fangjet.weather.domain.WeatherUnits.IMPERIAL) 0.5 else 0.05)
-
-/** The compass point a wind comes from, 0 (N) to 7 (NW) clockwise; indexes `R.array.compass_points_spoken`. */
-fun windDirectionIndex(deg: Int): Int = ((deg + 22) / 45) % 8
