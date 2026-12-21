@@ -27,8 +27,10 @@ import com.fangjet.weather.util.Strings
 import com.fangjet.weather.util.WindForce
 import com.fangjet.weather.util.airNameOrPoorRes
 import com.fangjet.weather.util.dayOf
+import com.fangjet.weather.util.description
 import com.fangjet.weather.util.displayedRainChance
 import com.fangjet.weather.util.formatClockTime
+import com.fangjet.weather.util.legacyDayLabel
 import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.skyCondition
 import com.fangjet.weather.util.todayHighLow
@@ -100,9 +102,9 @@ internal class NotificationWorkerLogic(
         val forecast = fresh?.forecast ?: refreshForecast(location).getOrNull()
         val now = nowEpochSeconds()
         // Rain the 15-minute forecast has falling now, and the hour's hurricane, as on the screen.
-        val weather = forecast?.let { reading.withRainNow(it, now).withHurricaneNow(it, now) } ?: reading
+        val weather = forecast?.let { reading.withRainNow(it, now) { rain -> rain.description() }.withHurricaneNow(it, now) } ?: reading
         // Today by the city's date, as on the screen.
-        val todayForecast = forecast?.dayOf(now, weather.offsetSeconds)
+        val todayForecast = forecast?.dayOf(now, weather.offsetSeconds, legacyDayLabel(now, weather.offsetSeconds))
         val thresholds = runCatching { petWeatherThresholds() }.getOrDefault(PetWeatherThresholds.DEFAULT)
         val walk = forecast?.let { walkAdviceForReading(weather, it, thresholds, now) }
 

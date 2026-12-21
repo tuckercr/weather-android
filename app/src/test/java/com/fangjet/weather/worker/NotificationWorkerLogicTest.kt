@@ -28,6 +28,7 @@ import com.fangjet.weather.domain.walkAdviceForReading
 import com.fangjet.weather.domain.withHurricaneNow
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.WindForce
+import com.fangjet.weather.util.description
 import com.fangjet.weather.util.text
 import com.fangjet.weather.util.windForce
 import com.fangjet.weather.util.withRainNow
@@ -778,22 +779,22 @@ class NotificationWorkerLogicTest {
 
     @Test
     fun `rain the 15-minute forecast has falling now shows on the reading`() {
-        val wet = weather().withRainNow(rainFrom(0), NOW)
+        val wet = weather().withRainNow(rainFrom(0), NOW) { it.description() }
         assertEquals("Rain", wet.conditionMain)
         assertEquals("light rain", wet.description)
         assertEquals("10d", wet.iconCode)
         val heavySnow = listOf(forecast(quarters = (0 until 12).map { QuarterHour(NOW + it * 900L, 2.5, 3.0) }))
-        weather().copy(iconCode = "04n").withRainNow(heavySnow, NOW).let {
+        weather().copy(iconCode = "04n").withRainNow(heavySnow, NOW) { it.description() }.let {
             assertEquals("Snow", it.conditionMain)
             assertEquals("heavy snow", it.description)
             assertEquals("13n", it.iconCode)
         }
         // Only starting at 9:15, or no 15-minute forecast: the reading stands.
-        assertEquals(weather(), weather().withRainNow(rainFrom(3), NOW))
-        assertEquals(weather(), weather().withRainNow(emptyList(), NOW))
+        assertEquals(weather(), weather().withRainNow(rainFrom(3), NOW) { it.description() })
+        assertEquals(weather(), weather().withRainNow(emptyList(), NOW) { it.description() })
         // The reading's own storm stands too.
         val storm = weather().copy(conditionMain = "Thunderstorm", description = "thunderstorm", iconCode = "11d")
-        assertEquals(storm, storm.withRainNow(rainFrom(0), NOW))
+        assertEquals(storm, storm.withRainNow(rainFrom(0), NOW) { it.description() })
     }
 
     @Test
