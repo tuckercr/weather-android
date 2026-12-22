@@ -73,7 +73,7 @@ class AddLocationScreenTest {
     fun aMatchFarSmallerThanTheRowsAboveAsksForAPick() {
         setScreen("Nas", listOf(nashik, nas))
 
-        composeRule.onNodeWithText("Pick a town or city from the list").assertIsDisplayed()
+        composeRule.onNodeWithText("Pick a location from the list").assertIsDisplayed()
         composeRule.onNodeWithText("Add Nås, SE").assertDoesNotExist()
     }
 
