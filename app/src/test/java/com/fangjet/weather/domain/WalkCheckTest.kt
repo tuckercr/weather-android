@@ -63,7 +63,7 @@ class WalkCheckTest {
         slots: List<HourlySlot>,
         feelsLikeC: Double = 18.0,
         conditionNow: String? = null,
-    ) = walkAdviceFor(feelsLikeC, slots, conditionNow = conditionNow)
+    ) = walkAdviceFor(feelsLikeC, slots, utcOffsetSeconds = 0, nowEpochSeconds = start, conditionNow = conditionNow)
 
     private fun caption(
         slots: List<HourlySlot>,
@@ -205,6 +205,7 @@ class WalkCheckTest {
     ) = walkAdviceFor(
         18.0,
         listOf(now.copy(epochSeconds = start), later.copy(epochSeconds = start + hours * 3600L)),
+        utcOffsetSeconds = 0,
         nowEpochSeconds = start,
         conditionNow = conditionNow,
         hasDog = hasDog,
@@ -222,6 +223,7 @@ class WalkCheckTest {
         val hotNow = walkAdviceFor(
             35.0,
             listOf(slot(epoch = start), slot("6 PM", wind = 35.0, epoch = start + 3 * 3600L)),
+            utcOffsetSeconds = 0,
             nowEpochSeconds = start,
         )!!
         assertEquals(WalkText(R.string.walk_danger_get_inside), walkCaption(hotNow))
@@ -257,6 +259,7 @@ class WalkCheckTest {
         val hot = walkAdviceFor(
             35.0,
             listOf(slot(epoch = start), storms.copy(epochSeconds = start + 3 * 3600L)),
+            utcOffsetSeconds = 0,
             nowEpochSeconds = start,
         )!!
         assertEquals(WalkText(R.string.walk_caption_and_more, listOf(WalkText(R.string.walk_too_hot), stormsFrom)), walkCaption(hot))
@@ -276,7 +279,7 @@ class WalkCheckTest {
         )
         assertEquals(WalkText(R.string.hero_pavement_1), heroWalkCaptions(check(hot), hasDog = true)?.first())
         // The advice for now leaves it out too.
-        val advice = walkAdviceFor(18.0, listOf(slot(pavement = 60.0)), hasDog = false)
+        val advice = walkAdviceFor(18.0, listOf(slot(pavement = 60.0)), utcOffsetSeconds = 0, nowEpochSeconds = start, hasDog = false)
         assertNull(advice?.now?.pavement)
         assertEquals(WalkRating.GREAT, advice?.rating)
     }

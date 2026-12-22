@@ -19,6 +19,8 @@ class WalkAdvisorTest {
         val advice = walkAdviceFor(
             24.0,
             listOf(slot("2 PM", 24.0, 0, pavement = 43.0), slot("6 PM", 22.0, 0, pavement = 35.0)),
+            utcOffsetSeconds = 0,
+            nowEpochSeconds = noonUtc,
         )
         assertEquals(WalkAdvice(WalkRating.OKAY, "6 PM", 43.0), advice.withoutCheck())
         assertEquals(WalkReason.Pavement(PavementBand.WARM), advice?.now?.reason)
@@ -58,7 +60,17 @@ class WalkAdvisorTest {
         slots: List<HourlySlot>,
         feelsLikeC: Double = 20.0,
         sunsetIn: Long? = null,
-    ): WalkOutlook? = walkAdviceFor(feelsLikeC, slots, nowEpochSeconds = t0, sunsetEpochSeconds = sunsetIn?.let { t0 + it })?.outlook
+    ): WalkOutlook? =
+        walkAdviceFor(
+            feelsLikeC,
+            slots,
+            utcOffsetSeconds = 0,
+            nowEpochSeconds = t0,
+            sunsetEpochSeconds = sunsetIn?.let {
+                t0 +
+                    it
+            },
+        )?.outlook
 
     // --- walk windows ---
 
@@ -70,6 +82,7 @@ class WalkAdvisorTest {
         15.0,
         listOf(slot("11 AM", 15.0, 0, epoch = noonUtc - 3600)) +
             later.mapIndexed { i, (label, rain) -> slot(label, 15.0, rain, epoch = noonUtc + i * 3600L) },
+        utcOffsetSeconds = 0,
         nowEpochSeconds = noonUtc - 3600,
         conditionNow = conditionNow,
     )?.let(::walkCardContent)
@@ -105,6 +118,7 @@ class WalkAdvisorTest {
                 slot("7 AM", 15.0, 0, epoch = noonUtc + 19 * 3600),
                 slot("8 AM", 15.0, 80, epoch = noonUtc + 20 * 3600),
             ),
+            utcOffsetSeconds = 0,
             nowEpochSeconds = noonUtc - 3600,
             conditionNow = "Rain",
         )!!
@@ -124,6 +138,7 @@ class WalkAdvisorTest {
                 slot("7 AM", 15.0, 0, epoch = noonUtc + 19 * 3600),
                 slot("8 AM", 15.0, 80, epoch = noonUtc + 20 * 3600),
             ),
+            utcOffsetSeconds = 0,
             nowEpochSeconds = noonUtc - 3600,
             conditionNow = "Rain",
             darkNow = darkNow,
@@ -178,6 +193,7 @@ class WalkAdvisorTest {
                 slot("7 AM", 15.0, 0, epoch = noonUtc + 19 * 3600),
                 slot("8 AM", 15.0, 80, epoch = noonUtc + 20 * 3600),
             ),
+            utcOffsetSeconds = 0,
             nowEpochSeconds = noonUtc - 3600,
         )!!.let(::walkCardContent)
         assertEquals(WalkText(R.string.walk_now), card.headline)
@@ -270,7 +286,7 @@ class WalkAdvisorTest {
 
 /**
  * The advice without the verdict behind it, to compare with an expected rating and time. Without
- * isMorning too: it comes from the clock when the test runs, as these calls don't pass
- * nowEpochSeconds, so comparing it failed before noon UTC. The headline tests set the time.
+ * isMorning too: the expected values leave it out, and some of these tests are set at 11 AM UTC.
+ * The headline tests check it.
  */
 private fun WalkAdvice?.withoutCheck(): WalkAdvice? = this?.copy(now = WalkCheck.CLEAR, isMorning = false)
