@@ -1,6 +1,7 @@
 package com.fangjet.weather.ui.pets
 
 import com.fangjet.weather.R
+import com.fangjet.weather.domain.TimeLabel
 import com.fangjet.weather.domain.WalkAdvice
 import com.fangjet.weather.domain.WalkChange
 import com.fangjet.weather.domain.WalkCheck
@@ -37,7 +38,7 @@ class WalkCardTest {
 
     @Test
     fun `a walk now says what comes next`() {
-        val great = WalkAdvice(WalkRating.GREAT, null, outlook = WalkOutlook.Until("5 PM", WalkChange.MAYBE_RAIN))
+        val great = WalkAdvice(WalkRating.GREAT, null, outlook = WalkOutlook.Until(TimeLabel.Slot("5 PM"), WalkChange.MAYBE_RAIN))
         assertEquals(WalkText(R.string.walk_until_maybe_rain, listOf("5 PM")), walkCaption(great))
         assertNull(walkCaption(WalkAdvice(WalkRating.GREAT, null)))
     }

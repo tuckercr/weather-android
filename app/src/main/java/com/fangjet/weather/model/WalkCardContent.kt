@@ -12,6 +12,7 @@ import com.fangjet.weather.domain.WalkWarning
 import com.fangjet.weather.util.PavementBand
 import com.fangjet.weather.util.WindForce
 import com.fangjet.weather.util.airNameRes
+import com.fangjet.weather.util.text
 import kotlin.math.roundToInt
 
 /** A string resource and its format arguments, chosen without Compose so the choice is unit-testable. */
@@ -63,23 +64,27 @@ fun walkCardContent(fullAdvice: WalkAdvice): WalkCardContent {
  * The card's sentence: hurricane force wind now or from an hour, walk now, around a time (today or
  * tomorrow), or no good time soon.
  */
-internal fun walkDetail(advice: WalkAdvice): WalkText =
-    when {
+internal fun walkDetail(advice: WalkAdvice): WalkText {
+    val warning = advice.warning
+    val best = advice.bestTimeLabel
+    val bestEnd = advice.bestTimeEndLabel
+    return when {
         advice.rating == WalkRating.DANGER -> WalkText(R.string.walk_danger_hurricane)
-        advice.warning is WalkWarning.Hurricane -> WalkText(R.string.walk_danger_hurricane_from, listOf(advice.warning.timeLabel))
+        warning is WalkWarning.Hurricane -> WalkText(R.string.walk_danger_hurricane_from, listOf(warning.timeLabel))
         advice.rating == WalkRating.GREAT -> WalkText(R.string.walk_now)
-        advice.bestTimeLabel != null && advice.bestTimeEndLabel != null -> {
-            val range = hourRange(advice.bestTimeLabel, advice.bestTimeEndLabel)
+        best != null && bestEnd != null -> {
+            val range = hourRange(best, bestEnd)
             if (advice.bestTimeIsTomorrow) WalkText(R.string.walk_window_tomorrow, listOf(range)) else range
         }
-        advice.bestTimeLabel != null && advice.bestTimeIsTomorrow ->
-            WalkText(R.string.walk_around_tomorrow, listOf(advice.bestTimeLabel))
-        advice.bestTimeLabel != null -> WalkText(R.string.walk_around, listOf(advice.bestTimeLabel))
+        best != null && advice.bestTimeIsTomorrow ->
+            WalkText(R.string.walk_around_tomorrow, listOf(best))
+        best != null -> WalkText(R.string.walk_around, listOf(best))
         // No time to give: at night nothing good tomorrow either, by day none left today.
         advice.isNight && !advice.isMorning -> WalkText(R.string.walk_none_tomorrow_either)
         advice.isMorning -> WalkText(R.string.walk_none)
         else -> WalkText(R.string.walk_none_left_today)
     }
+}
 
 /**
  * "Get everyone inside before then." under hurricane force wind ahead. Otherwise the caption for now
@@ -129,7 +134,8 @@ internal fun hourRange(
 internal fun secondWindow(advice: WalkAdvice): WalkText? {
     val window = advice.nextWindow
     if (advice.isDanger || window == null) return null
-    val time = window.endLabel?.let { hourRange(window.startLabel, it) } ?: WalkText(R.string.walk_window_around, listOf(window.startLabel))
+    val start = window.start.text()
+    val time = window.endLabel?.let { hourRange(start, it) } ?: WalkText(R.string.walk_window_around, listOf(start))
     if (advice.rating == WalkRating.GREAT) {
         if (advice.outlook !is WalkOutlook.Until) return null
         return WalkText(R.string.walk_again, listOf(time))
@@ -217,7 +223,7 @@ private fun nowCaption(advice: WalkAdvice): WalkText? {
 /** After a walk now: when the good spell ends and why, sunset coming up, or so-so air. */
 internal fun outlookText(outlook: WalkOutlook): WalkText =
     when (outlook) {
-        is WalkOutlook.Until -> WalkText(untilRes(outlook.change), listOf(outlook.timeLabel))
+        is WalkOutlook.Until -> WalkText(untilRes(outlook.change), listOf(outlook.time.text()))
         is WalkOutlook.DarkIn ->
             when (outlook.hours) {
                 0 -> WalkText(R.string.walk_dark_soon)

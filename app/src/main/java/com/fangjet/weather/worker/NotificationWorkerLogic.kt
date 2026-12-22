@@ -27,8 +27,10 @@ import com.fangjet.weather.util.Strings
 import com.fangjet.weather.util.WindForce
 import com.fangjet.weather.util.airNameOrPoorRes
 import com.fangjet.weather.util.dayOf
+import com.fangjet.weather.util.description
 import com.fangjet.weather.util.displayedRainChance
 import com.fangjet.weather.util.formatClockTime
+import com.fangjet.weather.util.legacyDayLabel
 import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.skyCondition
 import com.fangjet.weather.util.todayHighLow
@@ -100,9 +102,9 @@ internal class NotificationWorkerLogic(
         val forecast = fresh?.forecast ?: refreshForecast(location).getOrNull()
         val now = nowEpochSeconds()
         // Rain the 15-minute forecast has falling now, and the hour's hurricane, as on the screen.
-        val weather = forecast?.let { reading.withRainNow(it, now).withHurricaneNow(it, now) } ?: reading
+        val weather = forecast?.let { reading.withRainNow(it, now) { rain -> rain.description() }.withHurricaneNow(it, now) } ?: reading
         // Today by the city's date, as on the screen.
-        val todayForecast = forecast?.dayOf(now, weather.offsetSeconds)
+        val todayForecast = forecast?.dayOf(now, weather.offsetSeconds, legacyDayLabel(now, weather.offsetSeconds))
         val thresholds = runCatching { petWeatherThresholds() }.getOrDefault(PetWeatherThresholds.DEFAULT)
         val walk = forecast?.let { walkAdviceForReading(weather, it, thresholds, now) }
 
@@ -375,10 +377,11 @@ private fun walkSentence(
     badAir: String?,
 ): String? {
     val shortOne = badAir?.let { strings.get(R.string.notif_briefing_bad_air_short, it) }
+    val best = walk?.bestTimeLabel
     val walkNow = when {
         walk == null -> return null
         walk.rating == WalkRating.GREAT -> strings.get(R.string.notif_briefing_walk_now)
-        walk.bestTimeLabel != null && !walk.bestTimeIsTomorrow -> strings.get(R.string.notif_briefing_walk_at, walk.bestTimeLabel)
+        best != null && !walk.bestTimeIsTomorrow -> strings.get(R.string.notif_briefing_walk_at, best)
         else -> return badAir?.let { strings.get(R.string.notif_briefing_bad_air_potty, it) }
             ?: strings.get(R.string.notif_briefing_no_walk)
     }

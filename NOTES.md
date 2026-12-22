@@ -6,6 +6,19 @@ Finished items move to Done at the bottom.
 
 ## Do soon
 
+- [ ] **Shared rules 2.0.0.** `walkAdviceFor` now needs the time and the city's offset
+      (sunny-misty-shared#3), which breaks callers' source, so it's released as 2.0.0, never as a
+      1.x. Android's tests already pass both (weather-android#201). Then: release 2.0.0, bump
+      Android's `rules` version, and raise iOS's package minimum to 2.0.0 (its
+      `upToNextMajorVersion` rule won't take 2.x on its own). Two more shared fixes wait as their
+      own PRs: "Good again" with few 15-minute quarters left, and the offset after a clock change
+      for an old reading. Both apps. (12-22)
+- [ ] **A walk-through of the shared rules, to learn the code.** A guided lesson on
+      tuckercr/sunny-misty-shared: how the Kotlin Multiplatform build makes the JVM library and the
+      XCFramework, how each app calls it (Android's composite build, iOS's bridging file), the walk
+      rules from `walkAdviceForReading` down to `walkCheckFor`, and the decisions in DECISIONS.md, so
+      the code can be explained and defended in a job interview. (12-22)
+
 - Decided (12-02): storms stay as they are. The 8:30 briefing names likely storms for the whole
   day (it's the day's summary); the walk card only within 6 hours (it's about now). They never
   contradict: the card names the storms from 6 hours before. Both apps.
@@ -197,11 +210,8 @@ noted. Checked against the code, not fixed yet.
       it. Both apps. (11-07)
 - [ ] **One captions file for both apps.** The hero's captions are in Swift on iOS and strings.xml
       on Android, with the ones that suggest a walk marked differently on each. One file with tags
-      (mood, time of night, dog, suggests a walk), like SeasonalThemes.json, would keep the wording
+      (mood, time of night, dog, suggests a walk), like the shared module's built-in seasonal themes, would keep the wording
       identical by construction, and it's the shape translation would need. (11-07)
-- [ ] **Shared walk scenarios for both test suites.** Every walk rule is written in Swift and Kotlin
-      with separate tests. One file of scenarios (an hour of weather in; level, reason and caption
-      out) that both test suites load would catch the apps drifting apart. (11-07)
 - [ ] **Walk windows, the next steps.** From tester feedback (11-11): "why that time?" and "I
       can't always go then". The card now gives the best time's spell, a second spell and what
       clears by then (see Done). Still open:
@@ -401,6 +411,12 @@ settings and permissions; and the domain rules are out of the UI layer. Still to
 
 ## Done
 
+- [x] **Shared rules in Kotlin Multiplatform** (12-21, both apps): the walk advice and checks, Paw
+      Check, moods, seasonal themes, stale readings, next rain, the rain outlook, today's tiles,
+      air quality bands and the review prompt moved to tuckercr/sunny-misty-shared (1.0.0), with
+      one test suite run on the JVM and the iOS simulator. The apps keep the wording. Every place
+      the two apps differed, and how it was settled, is in that repo's DECISIONS.md. This replaces
+      "Shared walk scenarios for both test suites".
 - [x] **Walk messaging after the rain** (12-02, both apps): Three follow-ups to the walk
       messaging rules: (1) after "Good until 2:30 PM, then rain", "Good again" starts when the
       15-minute forecast has the rain stopping ("Good again 2:45 to 5 PM"), through the walkable

@@ -22,21 +22,21 @@ import com.fangjet.weather.domain.withHurricaneNow
 import com.fangjet.weather.util.HourlyStripItem
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.RainOutlook
+import com.fangjet.weather.util.description
 import com.fangjet.weather.util.forecastAsCurrent
 import com.fangjet.weather.util.fromCurrentSlot
 import com.fangjet.weather.util.hourlyStrip
 import com.fangjet.weather.util.iconCodeAt
 import com.fangjet.weather.util.isDayOf
 import com.fangjet.weather.util.isTooOldToShowAsNow
+import com.fangjet.weather.util.legacyDayLabel
+import com.fangjet.weather.util.localDateTime
 import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.rainOutlook
 import com.fangjet.weather.util.sunEvents
 import com.fangjet.weather.util.todayHighLow
 import com.fangjet.weather.util.withRainNow
 import com.fangjet.weather.util.withSunTimesToday
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import kotlin.math.roundToInt
 
 /** The Remote Config switches and settings the weather screen goes by. Same as iOS's `WeatherScreenConfig`. */
@@ -182,11 +182,6 @@ data class WeatherScreenState(
     val night: Boolean get() = mood == PetMood.NIGHT
 }
 
-private fun localDateTime(
-    epochSeconds: Long,
-    offsetSeconds: Int,
-): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochSecond(epochSeconds), ZoneOffset.ofTotalSeconds(offsetSeconds))
-
 /**
  * Debug builds only: set by `adb shell am start ... --es heroSmoke haze` (or ash), to see the smoky
  * hero whatever the air. Same as iOS's `-heroSmoke` launch argument.
@@ -251,7 +246,7 @@ private fun weatherScreenState(
     // Rain the 15-minute forecast has falling now shows on the hero (mood, icon and words) and in
     // the walk rules, so nothing beside "Rain for the next 2 hours" says it's dry; and the hour under
     // way's hurricane force wind, which the walk card counts as now, shows on the Wind tile.
-    val weather = reading.withRainNow(forecastDays, nowEpochSeconds).withHurricaneNow(forecastDays, nowEpochSeconds)
+    val weather = reading.withRainNow(forecastDays, nowEpochSeconds) { it.description() }.withHurricaneNow(forecastDays, nowEpochSeconds)
     val offset = weather.offsetSeconds
     val weatherToday = weather.withSunTimesToday(nowEpochSeconds)
     val iconCodeNow = weather.iconCodeAt(nowEpochSeconds)
@@ -259,7 +254,7 @@ private fun weatherScreenState(
     val foggy = isFoggy(weather.conditionMain)
     val dark = iconCodeNow.endsWith("n")
     val seasonalTheme = SeasonalThemes.themeOn(nowEpochSeconds, offset, config.seasonalThemes)
-    val today = forecastDays.firstOrNull()?.takeIf { it.isDayOf(nowEpochSeconds, offset) }
+    val today = forecastDays.firstOrNull()?.takeIf { it.isDayOf(nowEpochSeconds, offset, legacyDayLabel(nowEpochSeconds, offset)) }
     val (high, low) = todayHighLow(weather, today)
 
     // From the hour in progress on, however old the forecast on screen is.
@@ -271,7 +266,7 @@ private fun weatherScreenState(
     val hourNow = upcomingSlots.firstOrNull()
     val upcomingDays = if (today != null) forecastDays.drop(1) else forecastDays
     // A danger warning shows for everyone, dog or not.
-    val showsWalkCard = walkAdvice?.let { walkCardShown(it, config.walkCardEnabled && hasDog) } ?: false
+    val showsWalkCard = walkAdvice?.let { walkCardShown(it, hasDog = hasDog, walkCardEnabled = config.walkCardEnabled) } ?: false
     val tiles = TodayTileInputs(
         // Paw check goes with the walk card: Settings' Dog walking switch hides both.
         pavementNow = hourNow?.pavementTemperature?.takeIf { hasDog },

@@ -28,6 +28,8 @@ import com.fangjet.weather.domain.walkAdviceForReading
 import com.fangjet.weather.domain.withHurricaneNow
 import com.fangjet.weather.util.NextRain
 import com.fangjet.weather.util.WindForce
+import com.fangjet.weather.util.description
+import com.fangjet.weather.util.text
 import com.fangjet.weather.util.windForce
 import com.fangjet.weather.util.withRainNow
 import kotlinx.coroutines.test.runTest
@@ -777,22 +779,22 @@ class NotificationWorkerLogicTest {
 
     @Test
     fun `rain the 15-minute forecast has falling now shows on the reading`() {
-        val wet = weather().withRainNow(rainFrom(0), NOW)
+        val wet = weather().withRainNow(rainFrom(0), NOW) { it.description() }
         assertEquals("Rain", wet.conditionMain)
         assertEquals("light rain", wet.description)
         assertEquals("10d", wet.iconCode)
         val heavySnow = listOf(forecast(quarters = (0 until 12).map { QuarterHour(NOW + it * 900L, 2.5, 3.0) }))
-        weather().copy(iconCode = "04n").withRainNow(heavySnow, NOW).let {
+        weather().copy(iconCode = "04n").withRainNow(heavySnow, NOW) { it.description() }.let {
             assertEquals("Snow", it.conditionMain)
             assertEquals("heavy snow", it.description)
             assertEquals("13n", it.iconCode)
         }
         // Only starting at 9:15, or no 15-minute forecast: the reading stands.
-        assertEquals(weather(), weather().withRainNow(rainFrom(3), NOW))
-        assertEquals(weather(), weather().withRainNow(emptyList(), NOW))
+        assertEquals(weather(), weather().withRainNow(rainFrom(3), NOW) { it.description() })
+        assertEquals(weather(), weather().withRainNow(emptyList(), NOW) { it.description() })
         // The reading's own storm stands too.
         val storm = weather().copy(conditionMain = "Thunderstorm", description = "thunderstorm", iconCode = "11d")
-        assertEquals(storm, storm.withRainNow(rainFrom(0), NOW))
+        assertEquals(storm, storm.withRainNow(rainFrom(0), NOW) { it.description() })
     }
 
     @Test
@@ -848,7 +850,7 @@ class NotificationWorkerLogicTest {
         )!!
         assertEquals(WalkRating.GREAT, coming.rating)
         // Good until the rain, by the 15-minute forecast, not until the next hour that isn't walkable.
-        assertEquals(WalkOutlook.Until("9:15 AM", WalkChange.RAIN), coming.outlook)
+        assertEquals("9:15 AM" to WalkChange.RAIN, coming.outlook.shownUntil())
     }
 
     @Test
@@ -867,17 +869,17 @@ class NotificationWorkerLogicTest {
         // A shower from 9:15 to 9:45: "Good until 9:15 AM, then rain. Good again 9:45 to 11 AM.", not
         // the hour after 11 AM.
         val shower = advice { it in 3..4 }
-        assertEquals(WalkOutlook.Until("9:15 AM", WalkChange.RAIN), shower.outlook)
-        assertEquals(WalkWindow(startLabel = "9:45 AM", endLabel = "11 AM", isTomorrow = false), shower.nextWindow)
+        assertEquals("9:15 AM" to WalkChange.RAIN, shower.outlook.shownUntil())
+        assertEquals(Triple("9:45 AM", "11 AM", false), shower.nextWindow.shown())
         // A longer one to 10:30 leaves only half an hour before the wet 11 AM: too short to offer, so
         // it's the next walkable hour's spell instead.
-        assertEquals(WalkWindow(startLabel = "12 PM", endLabel = null, isTomorrow = false), advice { it in 3..7 }.nextWindow)
+        assertEquals(Triple("12 PM", null, false), advice { it in 3..7 }.nextWindow.shown())
         // Rain from 9 o'clock reads "9 AM", as the hours do. With no end to it in the 15-minute
         // forecast (to 11 AM), "Good again" is the hourly forecast's next walkable hour after that:
         // not 10 AM, which the 15-minute forecast has wet, and not the wet 11 AM.
         val settled = advice { it >= 2 }
-        assertEquals(WalkOutlook.Until("9 AM", WalkChange.RAIN), settled.outlook)
-        assertEquals(WalkWindow(startLabel = "12 PM", endLabel = null, isTomorrow = false), settled.nextWindow)
+        assertEquals("9 AM" to WalkChange.RAIN, settled.outlook.shownUntil())
+        assertEquals(Triple("12 PM", null, false), settled.nextWindow.shown())
         // And none when the hourly forecast has no walkable hour after it either.
         val wetDay = walkAdviceForReading(
             weather(),
@@ -1268,4 +1270,10 @@ class NotificationWorkerLogicTest {
             quarterHours = quarters,
         )
     }
+
+    /** The outlook's time as the card writes it, and why. */
+    private fun WalkOutlook?.shownUntil(): Pair<String, WalkChange>? = (this as? WalkOutlook.Until)?.let { it.time.text() to it.change }
+
+    /** The spell as the card writes it. */
+    private fun WalkWindow?.shown(): Triple<String, String?, Boolean>? = this?.let { Triple(it.start.text(), it.endLabel, it.isTomorrow) }
 }

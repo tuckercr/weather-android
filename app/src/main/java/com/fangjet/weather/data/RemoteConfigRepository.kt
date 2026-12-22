@@ -109,7 +109,8 @@ class RemoteConfigRepository @Inject constructor(
 
     /**
      * The seasonal themes to choose from: Remote Config's `seasonal_themes` when it's a valid list,
-     * else the list shipped in res/raw/seasonal_themes.json; none when `seasonal_themes_enabled` is
+     * else the built-in list both apps ship (the shared rules' `SeasonalThemes.BUILT_IN_JSON`); none
+     * when `seasonal_themes_enabled` is
      * off.
      */
     fun seasonalThemes(): List<SeasonalTheme> {
@@ -118,12 +119,7 @@ class RemoteConfigRepository @Inject constructor(
     }
 
     private val builtInSeasonalThemes: List<SeasonalTheme> by lazy {
-        runCatching {
-            context.resources
-                .openRawResource(R.raw.seasonal_themes)
-                .bufferedReader()
-                .use { it.readText() }
-        }.getOrNull()?.let(SeasonalThemes::parse).orEmpty()
+        SeasonalThemes.parse(SeasonalThemes.BUILT_IN_JSON).orEmpty()
     }
 
     /** One switch per Today tile, so any can be hidden for everyone. Air quality has its own, above. */

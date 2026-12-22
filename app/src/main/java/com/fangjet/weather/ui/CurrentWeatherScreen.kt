@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -145,6 +146,7 @@ import com.fangjet.weather.util.nextRain
 import com.fangjet.weather.util.rainOutlook
 import com.fangjet.weather.util.readingDay
 import com.fangjet.weather.util.usesMilesForDistance
+import kotlinx.datetime.toJavaDayOfWeek
 import java.time.Instant
 import kotlin.math.roundToInt
 
@@ -1071,7 +1073,11 @@ private fun readingTimeText(
     return when (val day = readingDay(observedAt, weather.offsetSeconds, nowEpochSeconds)) {
         ReadingDay.Today -> time
         ReadingDay.Yesterday -> stringResource(R.string.reading_time_yesterday, time)
-        is ReadingDay.Earlier -> stringResource(R.string.reading_time_day, day.dayName, time)
+        is ReadingDay.Earlier -> stringResource(
+            R.string.reading_time_day,
+            day.dayOfWeek.toJavaDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, LocalConfiguration.current.locales[0]),
+            time,
+        )
     }
 }
 

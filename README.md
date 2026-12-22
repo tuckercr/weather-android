@@ -61,7 +61,7 @@ WorkManager, and CI on GitHub Actions.
   conditions. The night caption shows from sunset on the theme's day: from midnight to sunrise the
   night colours show with the day's caption. A costume replaces only what it covers on its own pet
   (the witch hat Misty's head, the bandana Sunny's scarf), and the umbrella is drawn in front of the
-  hat. Themes are data (`res/raw/seasonal_themes.json`, replaceable from Remote Config
+  hat. Themes are data (the shared rules' `SeasonalThemes.BUILT_IN_JSON`, replaceable from Remote Config
   `seasonal_themes`): a decoration name this version can't draw is skipped, keeping the rest of the
   theme and the list.
 - **Best Walk Time** card: "Now is a great time", the next good hours ("11 AM to 1 PM"), or "Not a good
@@ -287,6 +287,10 @@ On tablets and in landscape, the pets sit beside today's details and the week sp
 
 ## Getting started
 
+0. The shared rules come from GitHub Packages, which needs a GitHub token with `read:packages`:
+   add `gpr.user` (your GitHub username) and `gpr.key` (the token) to `~/.gradle/gradle.properties`.
+   Or check out [sunny-misty-shared](https://github.com/tuckercr/sunny-misty-shared) next to this
+   repo, and Gradle builds it from there.
 1. Create a free API key at [openweathermap.org](https://openweathermap.org/api).
 2. Add it to `local.properties` (never committed to source control):
    ```
@@ -352,8 +356,15 @@ emulator with a clean status bar:
 
 ## Architecture & tech stack
 
+The weather and walk rules (walk times, Paw Check, pet moods, seasonal themes, stale readings, the
+rain outlook, today's tiles, the review prompt) and the weather models are shared with the iOS app
+through Kotlin Multiplatform, in
+[tuckercr/sunny-misty-shared](https://github.com/tuckercr/sunny-misty-shared). This app keeps the UI,
+the wording, networking, storage and background work.
+
 | Layer | Choice | Notes |
 |---|---|---|
+| Shared rules | Kotlin Multiplatform ([sunny-misty-shared](https://github.com/tuckercr/sunny-misty-shared)) | The JVM library from GitHub Packages, or the checkout next to this one (composite build) |
 | UI | Jetpack Compose + Material 3 | Single-Activity, screen-level composables, light/dark |
 | State | `StateFlow` + `collectAsStateWithLifecycle` | Unidirectional data flow |
 | DI | Hilt | Repositories and ViewModels are injected |
@@ -630,7 +641,7 @@ validated: a missing or bad value falls back to the default rather than crashing
 | `tile_feels_like_enabled`, `tile_wind_enabled`, `tile_humidity_enabled`, `tile_paw_check_enabled`, `tile_daylight_enabled`, `tile_sky_enabled` | boolean | `true` | One switch per Today tile (`tile_sky_enabled` is Misty's View, the sky and visibility tile); false hides that tile for everyone |
 | `tile_uv_enabled` | boolean | `false` | The UV index tile; while off, UV stays in the Daylight tile's header (it still gets its own tile when there's no Daylight tile) |
 | `seasonal_themes_enabled` | boolean | `true` | Seasonal themes (Halloween, Thanksgiving); false switches them all off |
-| `seasonal_themes` | string | the built-in list | The themes as a JSON list (format: `SeasonalTheme`), replacing the list built into the apps (`res/raw/seasonal_themes.json`) when valid; empty keeps it. A new theme for a fixed date, a date range or an nth weekday needs no app update |
+| `seasonal_themes` | string | the built-in list | The themes as a JSON list (format: `SeasonalTheme`), replacing the list built into the apps (the shared rules' `SeasonalThemes.BUILT_IN_JSON`) when valid; empty keeps it. A new theme for a fixed date, a date range or an nth weekday needs no app update |
 | `review_prompt_enabled` | boolean | `false` | The ratings prompt: true lets the app ask for Play's review sheet at a happy moment, by the rules in the other `review_prompt_` keys. Off for the first release |
 | `review_prompt_min_days_installed` | number | `7` | Calendar days since install before asking (never on the day of install); whole number, valid 1–365 |
 | `review_prompt_min_active_days` | number | `5` | Different days the weather screen was shown before asking; whole number, valid 1–100 |
@@ -682,13 +693,14 @@ Crashlytics). To build against it, or your own:
 ## Unit tests
 
 JVM unit tests (JUnit 4, MockK, and `kotlinx-coroutines-test`) live in `weather-api/src/test` and
-`app/src/test`; `./gradlew test` runs both.
+`app/src/test`; `./gradlew test` runs both. The rules' own tests (walk advice, walk checks, moods,
+themes, thresholds, stale readings, next rain, the rain outlook and today's tiles) are in the shared
+module, where they run on the JVM and iOS; the tests here cover how this app words and shows them.
 
 | Module | Test class | What it covers |
 |---|---|---|
 | `:weather-api` | `ForecastAggregatorTest` | Noon-slot selection, grouping by the city's local days (not UTC), daily min/max and rain chance, chronological hourly slots |
 | `:weather-api` | `OpenMeteoForecastSourceTest` | Open-Meteo mapping: drops past hours, city-timezone grouping and labels (half-hour offsets, DST), weather codes, UV, pavement heat, each hour's rain amount |
-| `:weather-api` | `HourlySlotTest` | A forecast cached before hourly rain amounts still decodes, and the amount is cached |
 | `:weather-api` | `AirQualityRequestTest` | Air quality asks only for the city's scale (both without a time zone), parses one scale's fields, leaves the forecast standing when it fails, and is reused for 3 hours on the same scale while it covers the next 24 hours |
 | `:weather-api` | `WeatherHelpersTest` | WMO weather-code mapping to conditions and day/night icons; pavement-heat estimate |
 | `:weather-api` | `OpenWeatherParsingTest` | Kotlinx Serialization parsing of OpenWeatherMap current-weather and forecast payloads, including the UTC offset |
@@ -698,7 +710,6 @@ JVM unit tests (JUnit 4, MockK, and `kotlinx-coroutines-test`) live in `weather-
 | `:weather-api` | `WeatherFailureReportingTest` | Every failed weather request reported with its provider and request (`weather_error`), including ones a fallback covered and air quality failing quietly; nothing when all work; a failing reporter never breaks a fetch |
 | `:weather-api` | `OpenMeteoCurrentTest` | Open-Meteo's current reading mapped for the hero, today's range holding the reading |
 | `:weather-api` | `RadarRepositoryTest` | RainViewer timeline parsing, past/nowcast frame ordering, and radar and coverage tile URLs |
-| `:weather-api` | `CurrentWeatherTest` | UTC-offset handling, including caches written before the offset existed |
 | `:weather-api` | `WeatherUnitsTest` | Celsius conversion and locale-to-unit mapping (US and territories imperial, others metric) |
 | `:app` | `WeatherForecastViewModelTest` | Cache-first loading, refresh races, background-refresh staleness guards, the `foreground_refresh_min_minutes` throttle, `walk_card_enabled`, the section switches, `temperature_units_shown`, and Remote Config pet thresholds |
 | `:app` | `RadarViewModelTest` | Stale-timeline refresh (10 minutes, measured from the request), keeping the old timeline on a failed refresh, the coverage layer loaded once per city and tile host, and `radar_enabled` gating |
@@ -707,13 +718,11 @@ JVM unit tests (JUnit 4, MockK, and `kotlinx-coroutines-test`) live in `weather-
 | `:app` | `AnalyticsRepositoryTest` | Analytics gates: kill switch, user opt-out, both on, an event waiting for the opt-out to load, and never crashing; every event's parameters and every fixed value matching iOS; onboarding's permission results |
 | `:app` | `AnalyticsUserPropertiesTest` | The user properties' values (briefings and walk nudges only when they'd arrive, location access, following, units, city count bands), and when they're set |
 | `:app` | `AnalyticsCollectionControllerTest` | SDK collection flag follows the opt-out and kill switch, at start and on change |
-| `:app` | `PetWeatherThresholdsTest` | Remote Config threshold validation: ranges, non-finite values, and pair ordering fallbacks |
 | `:app` | `ReviewPromptTest` | The ratings prompt's rule (days installed and active by the calendar, moments, interruptions and notification visits, once per version, cooldown, limit), its Remote Config validation, which weather screens are a happy moment, and the view model's delay, day counting and visits; the same cases as iOS |
 | `:app` | `PetMoodTest` | Pet mood selection by conditions, temperature, and night, with configurable hot/cold cut-offs; night captions by the city's local hour; fog, mist and haze as fog, never a mood |
 | `:app` | `HeroCaptionTest` | The cloudy mood's partly cloudy and fog captions (with and without a dog), their walk suggestions left out when now isn't the time, cold fog and a foggy night keeping their own captions, and no nap caption before noon city time |
 | `:app` | `WalkAdvisorTest` | Walk rating and best time: rain, comfort range, walking hours, daylight, raining now, pavement heat, imperial input, "tomorrow" in the city's calendar, 24-hour cap |
 | `:app` | `WalkCheckTest` | The walk verdict's levels for wind (near gale to hurricane force), air (by `walk_bad_air_band`), pavement, heat, cold, storms, rain and the dark; the order of reasons; pollutant names; the walk card's captions and danger rating; hurricane and storm warnings ahead; the hero's reason captions and leaving out walk captions; the Air Quality tile following the walk rules |
-| `:app` | `HeroSmokeTest` | When the hero is smoky: haze for smoke at potty breaks only, ash at the worst band, not for a caveat, dust or ozone, smoke found behind a worse reason, and OpenWeather's Smoke and Ash; the same cases as iOS |
 | `:app` | `MoonPhaseTest` | The moon's phase from the date, checked against published phases |
 | `:app` | `WeatherIconTest` | Icon for each condition by day and night, moon phases, and southern-hemisphere mirroring |
 | `:app` | `CalmWindTest` | Calm wind reads as 0, and visibility at the 10 km cap reads as clear |
@@ -721,7 +730,6 @@ JVM unit tests (JUnit 4, MockK, and `kotlinx-coroutines-test`) live in `weather-
 | `:app` | `TemperatureTextTest` | Temperatures with and without their unit (`temperature_units_shown`): both unit systems, negatives, the same whole degrees either way, and inside "About …" and "Dew point …" |
 | `:app` | `DistanceUnitsTest` | Visibility in miles or km: the unit choice, or the measurement system for "System default" |
 | `:app` | `AppConfigModuleTest` | The OpenWeather key: a Remote Config replacement wins over the built-in key |
-| `:app` | `CurrentSlotsTest` | `fromCurrentSlot`: drops past hourly and 3-hourly slots, keeps the one in progress |
 | `:app` | `RainOutlookTest` | When the rain outlook shows (minimum chance, switch, window size), its headline (now or around, likely or a chance, the next-rain line's words), drying out, the total in mm or inches, and the bars at the chance the strip shows |
 | `:app` | `LocaleWeatherUnitsTest` | An explicit Celsius/Fahrenheit system preference beats the locale; unknown falls back to it |
 | `:app` | `WelcomeViewModelTest` | Onboarding state and persistence, `onboarding_step` once per step, and `onboarding_complete`'s answers |
@@ -767,7 +775,7 @@ missing. For the language to show in Android 13's per-app language settings, als
 `androidResources { generateLocaleConfig = true }` with an `app/src/main/res/resources.properties`
 naming the default (`unqualifiedResLocale=en-GB`). Some text isn't in strings.xml yet: weather
 descriptions ("light rain") come from the API layer (`weather-api`'s `WmoWeatherCodes.kt`, and
-OpenWeather in English), seasonal theme captions come from `seasonal_themes.json` or Remote Config,
+OpenWeather in English), seasonal theme captions come from the built-in themes or Remote Config,
 and times and dates use fixed 12-hour patterns ("3:15 PM", "Mon, Jan 1").
 
 ## Units

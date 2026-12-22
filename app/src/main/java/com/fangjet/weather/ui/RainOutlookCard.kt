@@ -50,6 +50,7 @@ import com.fangjet.weather.util.RainOutlook
 import com.fangjet.weather.util.RainOutlookHeadline
 import com.fangjet.weather.util.RainTotal
 import com.fangjet.weather.util.amountShown
+import com.fangjet.weather.util.formatted
 import com.fangjet.weather.util.rainOutlook
 import kotlin.math.roundToInt
 
@@ -135,8 +136,8 @@ private fun detailText(outlook: RainOutlook): String {
     )
     val total = when (val total = outlook.total) {
         null -> null
-        is RainTotal.Millimetres -> stringResource(R.string.rain_outlook_total_mm, total.amount)
-        is RainTotal.Inches -> stringResource(R.string.rain_outlook_total_inches, total.amount)
+        is RainTotal.Millimetres -> stringResource(R.string.rain_outlook_total_mm, total.amount.formatted())
+        is RainTotal.Inches -> stringResource(R.string.rain_outlook_total_inches, total.amount.formatted())
         RainTotal.OneInch -> stringResource(R.string.rain_outlook_total_one_inch)
     }
     return listOfNotNull(drying, total).joinToString(" ")
@@ -149,7 +150,7 @@ private fun barAmountText(
     units: WeatherUnits,
 ): String? =
     bar.amountShown(units)?.let {
-        stringResource(if (units == WeatherUnits.METRIC) R.string.format_rain_mm else R.string.format_rain_in, it)
+        stringResource(if (units == WeatherUnits.METRIC) R.string.format_rain_mm else R.string.format_rain_in, it.formatted())
     }
 
 /**

@@ -720,6 +720,7 @@ private fun UvTile(
         }
         when (line) {
             is UvLine.Peak -> TileNote(stringResource(R.string.uv_peak, line.uv, line.timeLabel))
+            is UvLine.PeakToday -> TileNote(stringResource(R.string.uv_peak_today, line.uv))
             UvLine.PaleNoses -> TileNote(stringResource(R.string.uv_pale_noses), color = petLineTint())
             UvLine.AtPeak -> TileNote(stringResource(R.string.uv_at_peak))
             UvLine.EasingOff -> TileNote(stringResource(R.string.uv_easing_off))

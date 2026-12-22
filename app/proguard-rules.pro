@@ -25,3 +25,7 @@
 # Play review-ktx 2.0.2 marks a lambda with an annotation from a newer play-services-basement than
 # the one Firebase and location bring in. It is only an annotation, so nothing is missing at run time.
 -dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
+
+# kotlinx-datetime (used by the shared rules) names java.time.zone.ZoneRulesProvider, which Android
+# lacks; it is never reached on Android.
+-dontwarn java.time.zone.ZoneRulesProvider
