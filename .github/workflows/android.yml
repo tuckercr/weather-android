@@ -6,6 +6,15 @@ on:
   pull_request:
     branches: [ "master" ]
 
+# The shared rules (com.fangjet.sunnymisty:rules) come from GitHub Packages, which needs a token
+# even for a public package; settings.gradle.kts reads GITHUB_ACTOR and GITHUB_TOKEN.
+permissions:
+  contents: read
+  packages: read
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
 jobs:
   build:
 
