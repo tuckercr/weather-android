@@ -30,7 +30,7 @@ kotlin {
 
 dependencies {
     // The models and rules shared with the iOS app; the app sees them through this module.
-    api("com.fangjet.sunnymisty:rules:0.1.0")
+    api("com.fangjet.sunnymisty:rules:1.0.0")
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
     implementation(libs.okhttp)

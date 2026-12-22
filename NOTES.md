@@ -197,11 +197,8 @@ noted. Checked against the code, not fixed yet.
       it. Both apps. (11-07)
 - [ ] **One captions file for both apps.** The hero's captions are in Swift on iOS and strings.xml
       on Android, with the ones that suggest a walk marked differently on each. One file with tags
-      (mood, time of night, dog, suggests a walk), like SeasonalThemes.json, would keep the wording
+      (mood, time of night, dog, suggests a walk), like the shared module's built-in seasonal themes, would keep the wording
       identical by construction, and it's the shape translation would need. (11-07)
-- [ ] **Shared walk scenarios for both test suites.** Every walk rule is written in Swift and Kotlin
-      with separate tests. One file of scenarios (an hour of weather in; level, reason and caption
-      out) that both test suites load would catch the apps drifting apart. (11-07)
 - [ ] **Walk windows, the next steps.** From tester feedback (11-11): "why that time?" and "I
       can't always go then". The card now gives the best time's spell, a second spell and what
       clears by then (see Done). Still open:
@@ -401,6 +398,12 @@ settings and permissions; and the domain rules are out of the UI layer. Still to
 
 ## Done
 
+- [x] **Shared rules in Kotlin Multiplatform** (12-21, both apps): the walk advice and checks, Paw
+      Check, moods, seasonal themes, stale readings, next rain, the rain outlook, today's tiles,
+      air quality bands and the review prompt moved to tuckercr/sunny-misty-shared (1.0.0), with
+      one test suite run on the JVM and the iOS simulator. The apps keep the wording. Every place
+      the two apps differed, and how it was settled, is in that repo's DECISIONS.md. This replaces
+      "Shared walk scenarios for both test suites".
 - [x] **Walk messaging after the rain** (12-02, both apps): Three follow-ups to the walk
       messaging rules: (1) after "Good until 2:30 PM, then rain", "Good again" starts when the
       15-minute forecast has the rain stopping ("Good again 2:45 to 5 PM"), through the walkable
