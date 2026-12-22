@@ -6,6 +6,12 @@ Finished items move to Done at the bottom.
 
 ## Do soon
 
+- [ ] **A walk-through of the shared rules, to learn the code.** A guided lesson on
+      tuckercr/sunny-misty-shared: how the Kotlin Multiplatform build makes the JVM library and the
+      XCFramework, how each app calls it (Android's composite build, iOS's bridging file), the walk
+      rules from `walkAdviceForReading` down to `walkCheckFor`, and the decisions in DECISIONS.md, so
+      the code can be explained and defended in a job interview. (12-22)
+
 - Decided (12-02): storms stay as they are. The 8:30 briefing names likely storms for the whole
   day (it's the day's summary); the walk card only within 6 hours (it's about now). They never
   contradict: the card names the storms from 6 hours before. Both apps.
