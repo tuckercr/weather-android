@@ -6,6 +6,13 @@ Finished items move to Done at the bottom.
 
 ## Do soon
 
+- [ ] **Shared rules 2.0.0.** `walkAdviceFor` now needs the time and the city's offset
+      (sunny-misty-shared#3), which breaks callers' source, so it's released as 2.0.0, never as a
+      1.x. Android's tests already pass both (weather-android#201). Then: release 2.0.0, bump
+      Android's `rules` version, and raise iOS's package minimum to 2.0.0 (its
+      `upToNextMajorVersion` rule won't take 2.x on its own). Two more shared fixes wait as their
+      own PRs: "Good again" with few 15-minute quarters left, and the offset after a clock change
+      for an old reading. Both apps. (12-22)
 - [ ] **A walk-through of the shared rules, to learn the code.** A guided lesson on
       tuckercr/sunny-misty-shared: how the Kotlin Multiplatform build makes the JVM library and the
       XCFramework, how each app calls it (Android's composite build, iOS's bridging file), the walk
